@@ -74,6 +74,7 @@ app.post('/api/settings',async(req,reply)=>{
 let lastQuery=0;
 app.post('/api/manual',async(req,reply)=>{
  if(demo)return reply.code(400).send({error:'演示模式禁止真实查询，请使用 npm start'});
+ if(req.body?.allow===true)enableOnline();
  if(!state.online)return reply.code(400).send({error:'请先在连接设置中允许本次会话查询'});
  if(Date.now()-lastQuery<15000)return retryAfter(reply,15000-(Date.now()-lastQuery),'每15秒最多提交一次名单，避免滥用上游');
  const ids=parseIds(String(req.body?.text||''));lastQuery=Date.now();state.manual(ids);return {ok:true};
@@ -106,11 +107,13 @@ app.post('/api/veto/image',{bodyLimit:MAX_BYTES},async(req,reply)=>{
   throw e;
  }
 });
+const enableOnline=()=>{if(!demo&&!state.online){state.online=true;state.client.allowed=true;searchClient.allowed=true;if(state.roster)state.resolveRoster();}};
 let lastNames=0;
 app.post('/api/veto/names',async(req,reply)=>{
+ if(req.body?.allow===true)enableOnline();
  if(!demo&&!state.online)return reply.code(400).send({error:'请先勾选“允许本次会话查询”'});
  if(Date.now()-lastNames<5000)return retryAfter(reply,5000-(Date.now()-lastNames),'每5秒最多提交一次分析');
- const take=(l,label)=>{if(l==null)return [];if(!Array.isArray(l)||l.length>5)throw Error(label+'最多 5 个名字');return l.map(x=>typeof x==='string'?{name:x.slice(0,64),decorated:false}:{name:String(x?.name??'').slice(0,64),decorated:!!x?.decorated}).filter(x=>x.name.trim());};
+ const take=(l,label)=>{if(l==null)return [];if(!Array.isArray(l)||l.length>5)throw Error(label+'最多 5 个名字');return l.map(x=>typeof x==='string'?{name:x.slice(0,64),decorated:false}:{name:String(x?.name||x?.steamId||'').slice(0,64),decorated:!!x?.decorated,...(isSteamId(x?.steamId)?{steamId:x.steamId}:{})}).filter(x=>x.name.trim());};
  const opponents=take(req.body?.opponents,'对手'),mine=take(req.body?.mine,'我方');
  if(!opponents.length)return reply.code(400).send({error:'至少需要 1 个对手昵称'});
  lastNames=Date.now();veto.startFromNames({opponents,mine},k=>searchClient.search(k));return {ok:true};
@@ -118,12 +121,14 @@ app.post('/api/veto/names',async(req,reply)=>{
 let lastVeto=0;
 app.post('/api/veto',async(req,reply)=>{
  if(req.body?.clear){veto.clear();return {ok:true};}
+ if(req.body?.allow===true)enableOnline();
  if(!demo&&!state.online)return reply.code(400).send({error:'请先勾选“允许本次会话查询”'});
  if(Date.now()-lastVeto<5000)return retryAfter(reply,5000-(Date.now()-lastVeto),'每5秒最多提交一次分析');
  const body=parseVetoBody(req.body);lastVeto=Date.now();veto.start(body);return {ok:true};
 });
 let searchBusy=0;
 app.post('/api/search',async(req,reply)=>{
+ if(req.body?.allow===true)enableOnline();
  if(!demo&&!state.online)return reply.code(400).send({error:'请先勾选“允许本次会话查询”'});
  if(searchBusy>=3)return retryAfter(reply,2000,'搜索排队过多，请稍后');
  searchBusy++;try{return await searchClient.search(req.body?.keyword,{page:req.body?.page});}finally{searchBusy--;}

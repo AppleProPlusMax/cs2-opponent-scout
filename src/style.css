@@ -178,3 +178,76 @@ i.low{border-color:#7c6a3c;color:#d8bd75}i.high{border-color:#4d6c3c;color:#bfe1
 /* 对比度：次要文字不低于约 #9aa8b0 */
 .muted,.formula,.veto-pool span,.reco-col li span,.slot-msg{color:#9eacb4}
 .panel-kicker{color:#8fa0aa}
+
+/* ===== 操作体验升级：一屏紧凑工作台、顶栏查询开关、备选一键选用、高级抽屉 ===== */
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.topbar-right .local-pill{margin-left:0}
+.online-toggle{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:30px;font-size:11.5px;font-weight:600;border:1px solid #7c6230;background:#261f12;color:#f3d68b;transition:background .15s,border-color .15s}
+.online-toggle i{width:7px;height:7px;border-radius:50%;background:#e5b94e}
+.online-toggle.on{border-color:#4b7236;background:#152314;color:#d6f5ab}
+.online-toggle.on i{background:var(--accent);box-shadow:0 0 8px #b8f16e66}
+.error-banner,.notice-banner{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.banner-close{background:none;border:0;color:inherit;font-size:16px;padding:0 4px;line-height:1}
+
+.veto-compact-bar{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px 0 14px;flex-wrap:wrap}
+.compact-title h1{font-size:22px;margin:4px 0 0;letter-spacing:-.6px}
+.compact-steps{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text-dim);background:#10171d;border:1px solid var(--line);padding:8px 14px;border-radius:8px;flex-wrap:wrap}
+.compact-steps b{display:inline-grid;place-content:center;width:18px;height:18px;border-radius:50%;background:#1e2c1c;color:var(--accent);font-size:11px;margin-right:4px}
+.compact-steps i{font-style:normal;color:#526470}
+
+.shot-left{display:flex;flex-direction:column;gap:8px}
+.shot-target-bar{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text-dim);flex-wrap:wrap}
+.seg-group{display:inline-flex;background:#0b1015;border:1px solid var(--line);border-radius:6px;padding:2px}
+.seg-group button{background:none;border:0;color:var(--text-dim);font-size:11.5px;padding:4px 10px;border-radius:4px;font-weight:600}
+.seg-group button.active{background:#23361c;color:#e3f8c4}
+
+.workbench-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.workbench-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tool-btn{background:#152028;border:1px solid #2f404d;color:#c2d0d8;font-size:11.5px;padding:4px 10px;border-radius:5px}
+.tool-btn:hover:not(:disabled){border-color:#526d7f;color:#fff}
+
+.roster-box{border:1px solid #26343f;background:#0c1217;border-radius:8px;padding:10px 12px;display:grid;gap:8px}
+.roster-box.opp-box{border-color:#354e2f;background:#0c140e}
+.roster-box.mine-box.collapsed{padding:7px 12px;opacity:.88}
+.roster-header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px}
+.roster-header small{color:var(--text-dim);font-weight:400;margin-left:4px}
+.roster-header .chip-legend{margin:0}
+
+.chip-idx{font-size:10px;color:#7f9578;background:#0b120b;width:18px;height:18px;display:inline-grid;place-content:center;border-radius:4px}
+.chip-idx.mine{color:#8eb8d8;background:#0d161e}
+.locked-id{background:#223819;color:#cbeea1!important;padding:1px 5px;border-radius:3px;font-family:monospace}
+.chip-del{background:none;border:0;color:#8fa0aa;font-size:14px;padding:0 2px;line-height:1}
+.chip-del:hover{color:#ff8a8f}
+
+.quick-add{display:inline-flex;align-items:center;gap:6px;flex:1;min-width:210px}
+.quick-add input{flex:1;background:#090e12;border:1px dashed #344654;color:var(--text);border-radius:6px;padding:6px 10px;font-size:12px}
+.quick-add input:focus{border-style:solid;border-color:var(--accent)}
+.secondary-button.sm{padding:5px 10px;font-size:11px}
+
+.shot-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:2px}
+.cta-analyze{padding:10px 18px;font-size:12.5px}
+.consent-inline{color:var(--text-dim);font-size:11.5px}
+
+.res-team{font-size:10px;font-weight:700;padding:1px 5px;border-radius:3px;background:#3a1d21;color:#ffb0b4}
+.res-team.mine{background:#1c3144;color:#a5d6ff}
+.alt-picks{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:3px;padding-left:4px}
+.alt-picks small{flex-basis:auto;color:var(--text-dim);font-size:11px}
+.alt-btn{background:#18242c;border:1px solid #3c5260;color:#dce7ee;font-size:11px;padding:3px 9px;border-radius:4px;display:inline-flex;align-items:center;gap:4px}
+.alt-btn:hover{border-color:var(--accent);color:var(--accent);background:#172617}
+
+.reco-toolbar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.live-badge{color:var(--warn);font-weight:600;font-size:11.5px;animation:softpulse 1.4s infinite}
+.copy-btn{padding:6px 12px;font-size:11.5px}
+
+.matrix-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px 4px;flex-wrap:wrap}
+.matrix-header .matrix-legend{padding:0;margin:0}
+.matrix-sort{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-dim);flex-wrap:wrap}
+.matrix-sort button{background:#131c22;border:1px solid #2b3942;color:var(--text-dim);font-size:11px;padding:3px 9px;border-radius:4px}
+.matrix-sort button.active{border-color:var(--accent);color:#e2f7c4;background:#1b2a17}
+
+.advanced-drawer{margin-top:20px;border:1px solid var(--line);border-radius:10px;background:#0d1318}
+.advanced-summary{cursor:pointer;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:600;color:var(--text-dim);list-style:none}
+.advanced-summary::-webkit-details-marker{display:none}
+.advanced-summary:hover{color:var(--text)}
+.advanced-body{padding:0 14px 14px}
+.advanced-body .veto-input{margin-top:4px}

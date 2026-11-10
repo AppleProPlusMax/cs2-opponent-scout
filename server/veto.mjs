@@ -16,24 +16,37 @@ export function parseVetoBody(body){
 }
 export class VetoSession{
   constructor(client,onChange=()=>{}){this.client=client;this.onChange=onChange;this.version=0;this.clear(false);}
-  snapshot(){const players=this.players.map(keep);return {status:this.status,message:this.message,startedAt:this.startedAt,resolution:this.resolution,progress:{done:players.filter(p=>!['queued','fetching'].includes(p.status)).length,total:players.length},players,matrix:buildMatrix(players)};}
+  snapshot(){
+    const players=this.players.map(keep);
+    const done=this.status==='resolving'?this.resolution.length:players.filter(p=>!['queued','fetching'].includes(p.status)).length;
+    const total=this.status==='resolving'?(this.expectedTotal||players.length):players.length;
+    return {status:this.status,message:this.message,startedAt:this.startedAt,resolution:this.resolution,progress:{done,total},players,matrix:buildMatrix(players)};
+  }
   emit(){this.onChange(this.snapshot());}
-  clear(emit=true){this.version++;this.players=[];this.status='idle';this.message='输入对手昵称或 SteamID，确认后开始分析。';this.startedAt=null;this.resolution=[];if(emit)this.emit();}
-  /** 截图/昵称流程：逐个解析（唯一同名=已确认；多个同名=自动选择待确认；查不到=排除），再用查到的人分析。 */
+  clear(emit=true){this.version++;this.players=[];this.expectedTotal=0;this.status='idle';this.message='输入对手昵称或 SteamID，确认后开始分析。';this.startedAt=null;this.resolution=[];if(emit)this.emit();}
+  /** 截图/昵称流程：逐个解析并同步写入 players（边查边出矩阵与建议，无需等全部查完再二次拉取）。 */
   async startFromNames({opponents,mine},search){
     const version=++this.version;this.startedAt=new Date().toISOString();this.players=[];this.resolution=[];
-    this.status='resolving';this.message='正在解析昵称（单并发、≥1秒间隔）…';this.emit();
+    this.expectedTotal=(opponents?.length||0)+(mine?.length||0);
+    this.status='resolving';this.message='正在解析昵称并同步计算（单并发、≥1秒间隔，边查边出结果）…';this.emit();
     const deps={search,getStats:id=>this.client.get(id)};
     for(const [team,list] of [['opp',opponents],['mine',mine]])for(const item of list){
       if(this.version!==version)return;
       const r=await resolveOne(item,deps);if(this.version!==version)return;
       const dup=r.steamId&&this.resolution.some(x=>x.steamId===r.steamId);
-      this.resolution.push({team,input:r.input,status:dup?'excluded':r.status,steamId:dup?null:r.steamId||null,name:r.name||null,reason:dup?'与前面的名字解析到同一账号':r.reason,alternatives:r.alternatives||[]});this.emit();
+      const st=dup?'excluded':r.status;
+      this.resolution.push({team,input:r.input,status:st,steamId:dup?null:r.steamId||null,name:r.name||null,reason:dup?'与前面的名字解析到同一账号':r.reason,alternatives:r.alternatives||[]});
+      if(st!=='excluded'&&r.steamId){
+        const stats=r.stats||await this.client.get(r.steamId);
+        if(this.version!==version)return;
+        this.players.push({...stats,steamId:r.steamId,team,name:r.name||stats.name});
+      }
+      this.emit();
     }
-    const ok=this.resolution.filter(r=>r.status!=='excluded');
-    if(!ok.some(r=>r.team==='opp')){this.status='partial';this.message='一个对手都没查到，无法给出选图建议。请编辑昵称或填 SteamID 后重试。';this.emit();return;}
-    this.version--; // 交给 start 使用同一版本号
-    return this.start({opponents:ok.filter(r=>r.team==='opp').map(r=>({steamId:r.steamId,name:r.name})),mine:ok.filter(r=>r.team==='mine').map(r=>({steamId:r.steamId,name:r.name})),keepResolution:true});
+    this.expectedTotal=this.players.length;
+    if(!this.players.some(p=>p.team==='opp')){this.status='partial';this.message='一个对手都没查到，无法给出选图建议。请编辑昵称、点选备选或填 SteamID 后重试。';this.emit();return;}
+    const bad=this.players.filter(p=>p.status!=='ready').length;
+    this.status=bad?'partial':'ready';this.message=bad?`${bad} 人资料不可用（隐藏/缺失/错误），已从加权中排除，并单独计数；不是 0。`:'全部资料已就绪。推荐仅基于历史地图数据，不代表比赛结果。';this.emit();
   }
   async start({opponents,mine,keepResolution=false}){
     const version=++this.version;if(!keepResolution)this.resolution=[];this.startedAt=new Date().toISOString();

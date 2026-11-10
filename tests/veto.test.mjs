@@ -66,10 +66,32 @@ test('search breaker: 429 blocks the shared gate, no retry loop',async()=>{
  let calls=0;const gate=new Gate(1);const se=new SearchClient({gate,fetcher:async()=>(calls++,new Response('',{status:429}))});
  assert.equal((await se.search('x')).status,'error');assert.equal((await se.search('y')).status,'error');assert.equal(calls,1);assert.ok(gate.blocked);
 });
-test('OCR text cleanup: joins spaced CJK, drops UI and map words; non-Windows refuses',async()=>{
+test('OCR text cleanup: joins spaced CJK, drops UI and map words; non-Windows refuses, Windows parses ps1 cleanly',async()=>{
  const c=extractNameCandidates(['夜 航 船','准备','荒漠迷城','12','north.',{text:'一 杯 冰 美 式',x:10,y:20},'north.']);
  assert.deepEqual(c.map(x=>x.text),['夜航船','north.','一杯冰美式']);
  if(process.platform!=='win32')await assert.rejects(runWindowsOcr(),/仅支持 Windows/);
+ else await assert.rejects(runWindowsOcr({titlePattern:'NonExistentWin_Test_999'}),/未找到标题包含 \[NonExistentWin_Test_999\] 的窗口/);
+});
+
+test('search disabling does not poison cache and startFromNames streams incremental matrix updates',async()=>{
+ let calls=0;const gate=new Gate(1);
+ const se=new SearchClient({gate,fetcher:async()=>(calls++,new Response(JSON.stringify({code:1,result:[{steamId:demoIds[5],pvpNickName:'Aster'}]}),{status:200}))});
+ se.allowed=false;
+ await assert.rejects(se.search('Aster'),/允许本次会话查询/);
+ assert.equal(calls,0);
+ const f1=await se.fetchPage('Aster',1,'original');
+ assert.equal(f1.status,'error');assert.equal(calls,0);
+ se.allowed=true;
+ const ok=await se.search('Aster');
+ assert.equal(ok.status,'ready');assert.equal(calls,1);
+
+ const snapshots=[];
+ const vs=new VetoSession({get:async sid=>fixtureStats(sid)},snap=>snapshots.push({status:snap.status,done:snap.progress.done,oppReady:snap.matrix.oppReady}));
+ await vs.startFromNames({opponents:[{name:'Aster'},{name:'任意备注名',steamId:demoIds[6]}],mine:[]},k=>se.search(k));
+ assert.equal(vs.status,'ready');
+ assert.ok(snapshots.some(s=>s.status==='resolving'&&s.done===1&&s.oppReady===1),'第1人解析完应立即产出初步矩阵');
+ assert.equal(vs.players.length,2);
+ assert.equal(vs.resolution[1].reason,'手动选定账号');
 });
 test('demo HTTP: veto view data + search + OCR 501 on Linux',async t=>{
  const child=spawn(process.execPath,['server/index.mjs','--demo'],{env:{...process.env,SCOUT_PORT:'33220'},stdio:['ignore','pipe','pipe']});t.after(()=>child.kill('SIGTERM'));

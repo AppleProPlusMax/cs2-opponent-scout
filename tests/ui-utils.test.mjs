@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {isTypingTarget,formatHttpError,isImageFile} from '../src/ui-utils.mjs';
+import {isTypingTarget,formatHttpError,isImageFile,parseQuickNames,splitTwoTeamOcr,formatVetoSummary,sortMatrixMaps} from '../src/ui-utils.mjs';
 import {createOcrQueue} from '../server/ocr-queue.mjs';
 import {maybeGzip} from '../server/compress.mjs';
 import {fingerprint} from '../server/image-ocr.mjs';
@@ -79,4 +79,35 @@ test('OCR queue: rejected job does not become an unhandled rejection; queue cont
  const q2=createOcrQueue({fingerprint:b=>b.toString(),run:async b=>{if(b.toString()==='bad')throw Error('no');return {ok:b.toString()};}});
  await assert.rejects(q2.enqueue(Buffer.from('bad')),/no/);
  assert.deepEqual(await q2.enqueue(Buffer.from('ok')),{ok:'ok'});
+});
+
+test('parseQuickNames: handles single name with space, multi-line paste, comma/pipe, and multiple SteamIDs',()=>{
+ assert.deepEqual(parseQuickNames('Team Spirit'),['Team Spirit']);
+ assert.deepEqual(parseQuickNames('Aster, 夜航\n冰美式；north.'),['Aster','夜航','冰美式','north.']);
+ assert.deepEqual(parseQuickNames('76561198000000001 https://steamcommunity.com/profiles/76561198000000002/'),['76561198000000001','76561198000000002']);
+ assert.equal(parseQuickNames('a,b,c,d,e,f,g',5).length,5);
+});
+
+test('splitTwoTeamOcr: splits >5 OCR names into primary (5) and secondary (up to 5)',()=>{
+ const s1=splitTwoTeamOcr([1,2,3,4,5]);
+ assert.equal(s1.split,false);assert.equal(s1.primary.length,5);assert.equal(s1.secondary.length,0);
+ const s2=splitTwoTeamOcr([1,2,3,4,5,6,7,8]);
+ assert.equal(s2.split,true);assert.deepEqual(s2.primary,[1,2,3,4,5]);assert.deepEqual(s2.secondary,[6,7,8]);
+});
+
+test('formatVetoSummary & sortMatrixMaps: formats chat copy text and sorts matrix rows',()=>{
+ const summary=formatVetoSummary({
+  ban:[{zh:'荒漠迷城',score:75.1},{zh:'炙热沙城Ⅱ',score:68.3}],
+  pick:[{zh:'远古遗迹',score:29.2},{zh:'核子危机',score:-2.5}],
+ });
+ assert.match(summary,/优先BAN：1\.荒漠迷城\(75\.1\) 2\.炙热沙城Ⅱ\(68\.3\)/);
+ assert.match(summary,/建议PICK：1\.远古遗迹\(\+29\.2\) 2\.核子危机\(-2\.5\)/);
+ const maps=[
+  {id:'a',opp:{comfort:50,matches:10},delta:5},
+  {id:'b',opp:{comfort:80,matches:30},delta:-10},
+  {id:'c',opp:{comfort:40,matches:20},delta:15},
+ ];
+ assert.deepEqual(sortMatrixMaps(maps,'threat').map(m=>m.id),['b','a','c']);
+ assert.deepEqual(sortMatrixMaps(maps,'advantage').map(m=>m.id),['c','a','b']);
+ assert.deepEqual(sortMatrixMaps(maps,'matches').map(m=>m.id),['b','c','a']);
 });

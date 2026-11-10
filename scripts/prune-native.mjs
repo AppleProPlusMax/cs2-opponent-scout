@@ -19,6 +19,8 @@ export function dirSize(p){
 
 function rm(p){fs.rmSync(p,{recursive:true,force:true});}
 
+const rel=(root,p)=>path.relative(root,p).replace(/\\/g,'/');
+
 /**
  * 删除 root/bin 下不属于 platform/arch 的目录，以及已保留目录里的 GPU provider 库。
  * DirectML.dll / dxcompiler.dll / onnxruntime.dll 会保留（Windows CPU 与可选 DirectML 都可能用到）。
@@ -33,16 +35,16 @@ export function pruneOnnxRuntime(root,{platform=process.platform,arch=process.ar
     for(const plat of fs.readdirSync(napiDir)){
       const platDir=path.join(napiDir,plat);
       if(!fs.statSync(platDir).isDirectory())continue;
-      if(plat!==platform){bytes+=dirSize(platDir);rm(platDir);removed.push(path.relative(root,platDir));continue;}
+      if(plat!==platform){bytes+=dirSize(platDir);rm(platDir);removed.push(rel(root,platDir));continue;}
       for(const name of fs.readdirSync(platDir)){
         const p=path.join(platDir,name);const st=fs.lstatSync(p);
         if(st.isDirectory()){
-          if(name!==arch){bytes+=dirSize(p);rm(p);removed.push(path.relative(root,p));continue;}
+          if(name!==arch){bytes+=dirSize(p);rm(p);removed.push(rel(root,p));continue;}
           for(const f of fs.readdirSync(p)){
-            if(GPU_RE.test(f)){const fp=path.join(p,f);bytes+=dirSize(fp);rm(fp);removed.push(path.relative(root,fp));}
+            if(GPU_RE.test(f)){const fp=path.join(p,f);bytes+=dirSize(fp);rm(fp);removed.push(rel(root,fp));}
           }
-          kept.push(path.relative(root,p));
-        }else if(GPU_RE.test(name)){bytes+=dirSize(p);rm(p);removed.push(path.relative(root,p));}
+          kept.push(rel(root,p));
+        }else if(GPU_RE.test(name)){bytes+=dirSize(p);rm(p);removed.push(rel(root,p));}
       }
     }
   }

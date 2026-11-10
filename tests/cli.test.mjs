@@ -46,9 +46,11 @@ test('report degrades: N=0 says nothing, N<=2 warns, dedupes same account, lists
  const full=renderMarkdown(buildReport(await resolveAll(five,{search,getStats:statsOf()})));
  assert.match(full,/已用 4\/5/);assert.match(full,/\*\*BAN\*\*/);assert.match(full,/用户2764643 → 自动选 76561199782764643，待确认/);assert.match(full,/◢◤Avicii◥◣：未使用/);assert.match(full,/\| 地图 \| 总场次/);
 });
-test('CLI args: --mine switches team, flags parsed, >5 rejected',()=>{
- assert.deepEqual(parseCli(['a','b','--mine','c','--json']),{opp:['a','b'],mine:['c'],images:[],mineImages:[],json:true,cache:true});assert.deepEqual(parseCli(['--image','x.png','--mine-image','y.png']).images,['x.png']);assert.throws(()=>parseCli(['--image']));
+test('CLI args: --mine switches team, flags parsed, >5 rejected, missing image path before flag rejected',()=>{
+ assert.deepEqual(parseCli(['a','b','--mine','c','--json']),{opp:['a','b'],mine:['c'],images:[],mineImages:[],json:true,cache:true});assert.deepEqual(parseCli(['--image','x.png','--mine-image','y.png']).images,['x.png']);assert.throws(()=>parseCli(['--image']));assert.throws(()=>parseCli(['--image','--json']));
  assert.throws(()=>parseCli(['1','2','3','4','5','6']));
+ const cross=buildReport([{status:'confirmed',input:'a',steamId:'76561199204459818',name:'a',stats:{status:'ready',mapStats:[]}}],[{status:'confirmed',input:'a',steamId:'76561199204459818',name:'a',stats:{status:'ready',mapStats:[]}}]);
+ assert.equal(cross.used.opp,1);assert.equal(cross.used.mine,0);assert.equal(cross.mine[0].status,'excluded');
 });
 test('gate.refund: cache hits do not consume the 1s spacing; network calls still do',async()=>{
  const {Gate}=await import('../server/gate.mjs');const g=new Gate(200);const t0=Date.now();

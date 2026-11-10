@@ -1,12 +1,7 @@
-﻿# 完美客户端窗口 OCR（Windows PowerShell 5.1）。
+﻿param([string]$TitlePattern = '完美', [int]$Scale = 2, [string]$Crop = '')
+# 完美客户端窗口 OCR（Windows PowerShell 5.1）。
 # 只截取“你自己的”完美平台窗口 -> 临时 PNG -> Windows.Media.Ocr(zh-Hans-CN) -> 输出一行 JSON -> 删除临时图。
 # 不读取进程内存、不注入、不抓包、不读日志/Cookie/Token、不模拟点击。
-# 前置：以管理员运行一次
-#   Get-WindowsCapability -Online | Where-Object Name -like 'Language.OCR*zh-CN*' | Add-WindowsCapability -Online
-# TODO：未在真实完美客户端上验证；窗口标题与昵称区域需要实机校准。
-# -Crop "x,y,w,h"：相对窗口的比例（0–1）。完美队伍面板是“头像+昵称”的竖排列表，
-#   建议只截昵称列（跳过左侧头像和队长★），例如 -Crop "0.08,0.15,0.22,0.6"（需实机校准）。
-param([string]$TitlePattern = '完美', [int]$Scale = 2, [string]$Crop = '')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 function Out-Json($o) { $o | ConvertTo-Json -Depth 5 -Compress }
@@ -23,14 +18,15 @@ public static class PwWin {
 }
 '@
   $proc = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like "*$TitlePattern*" } | Select-Object -First 1
-  if (-not $proc) { Out-Json @{ error = "未找到标题包含“$TitlePattern”的窗口；请打开完美平台并确认窗口标题。" }; exit 0 }
+  if (-not $proc) { Out-Json @{ error = ('未找到标题包含 [' + $TitlePattern + '] 的窗口；请打开完美平台并确认窗口标题。') }; exit 0 }
   $h = $proc.MainWindowHandle
   if ([PwWin]::IsIconic($h)) { Out-Json @{ error = '完美窗口已最小化，无法截图。' }; exit 0 }
   $r = New-Object PwWin+RECT; [void][PwWin]::GetWindowRect($h, [ref]$r)
   $w = $r.R - $r.L; $hh = $r.B - $r.T
+  if ($w -le 0 -or $hh -le 0) { Out-Json @{ error = '目标窗口尺寸无效，无法截图。' }; exit 0 }
   $bmp = New-Object System.Drawing.Bitmap $w, $hh
   $g = [System.Drawing.Graphics]::FromImage($bmp); $hdc = $g.GetHdc()
-  $ok = [PwWin]::PrintWindow($h, $hdc, 2)   # PW_RENDERFULLCONTENT，Electron 窗口被遮挡时也能截
+  $ok = [PwWin]::PrintWindow($h, $hdc, 2)
   $g.ReleaseHdc($hdc)
   if (-not $ok) { $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size) }
   $g.Dispose()
@@ -39,7 +35,7 @@ public static class PwWin {
     $rect = New-Object System.Drawing.Rectangle ([int]($c[0] * $w)), ([int]($c[1] * $hh)), ([int]($c[2] * $w)), ([int]($c[3] * $hh))
     $cropped = $bmp.Clone($rect, $bmp.PixelFormat); $bmp.Dispose(); $bmp = $cropped; $w = $rect.Width; $hh = $rect.Height
   }
-  $big = New-Object System.Drawing.Bitmap $bmp, ($w * $Scale), ($hh * $Scale)   # 放大提高小字号识别率
+  $big = New-Object System.Drawing.Bitmap $bmp, ($w * $Scale), ($hh * $Scale)
   $tmp = Join-Path $env:TEMP ("five-ocr-" + [guid]::NewGuid().ToString('N') + '.png')
   $big.Save($tmp, [System.Drawing.Imaging.ImageFormat]::Png); $big.Dispose(); $bmp.Dispose()
   try {

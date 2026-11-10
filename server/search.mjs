@@ -50,7 +50,9 @@ export class SearchClient{
     const key=`${page}:${keyword}`;const hit=this.cache.get(key);if(hit&&hit.expiry>Date.now())return {...hit.value,cached:true};
     let value;
     try{
+      if(!this.allowed)return {status:'error',message:'请先允许本次会话查询',candidates:[],cached:false};
       value=await this.gate.run(async()=>{
+        if(!this.allowed)throw Error('请先允许本次会话查询');
         const res=await this.fetcher(SEARCH_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keyword,page}),signal:AbortSignal.timeout(10000),redirect:'error'});
         if([401,403,429].includes(res.status)){this.gate.block();throw Error(`搜索接口 HTTP ${res.status}，暂停30分钟；不绕过。`);}
         if(!res.ok)throw Error(`搜索接口 HTTP ${res.status}`);
@@ -58,7 +60,9 @@ export class SearchClient{
         return normalizeSearch(JSON.parse(body),keyword,via);
       });
     }catch(e){value={status:'error',message:e.name==='TimeoutError'?'搜索超时，未自动重试。':e.message,candidates:[]};}
-    this.cache.set(key,{expiry:Date.now()+(value.status==='error'?60000:this.ttl),value});while(this.cache.size>300)this.cache.delete(this.cache.keys().next().value);
+    if(value.message!=='请先允许本次会话查询'){
+      this.cache.set(key,{expiry:Date.now()+(value.status==='error'?60000:this.ttl),value});while(this.cache.size>300)this.cache.delete(this.cache.keys().next().value);
+    }
     return {...value,cached:false};
   }
   /** page 1：原词；若无同名且去装饰后不同，再用“去装饰”词搜一次（最多 2 次请求，无循环）。page 2–3 仅在用户点“更多结果”时请求。 */

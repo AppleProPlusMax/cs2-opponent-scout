@@ -11,7 +11,7 @@ const time=v=>v?new Date(v).toLocaleTimeString('zh-CN',{timeZone:'Asia/Singapore
 const chart=c=>(c.trend||[]).map((v,i,a)=>typeof v==='number'?`${10+i*(220/Math.max(1,a.length-1))},${72-Math.min(2,Math.max(0,v))*30}`:null).filter(Boolean).join(' ');
 const statusText=c=>({ready:'历史资料',fetching:'排队查询',pending:'等待允许',hidden:'资料未公开',missing:'数据不足',error:'来源不可用',empty:'等待识别'})[c.status]||'等待';
 const manual=ref('');
-const paste=()=>props.action(async()=>{await props.request('/api/manual',{text:manual.value});emit('notice','已提交五人名单。此为手动备用模式，不代表自动识别成功。');});
+const paste=()=>props.action(async()=>{await props.request('/api/manual',{allow:true,text:manual.value});emit('notice','已开启本次查询并提交五人名单。');});
 </script>
 <template>
 <main>

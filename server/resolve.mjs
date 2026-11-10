@@ -21,8 +21,18 @@ export function pickAmong(cands,keyword){
  */
 export const MAX_AUTO_SAME_NAME=3;
 export async function resolveOne(input,{search,getStats,maxTries=3}){
-  // input 可以是字符串，或 OCR 结果 {name, decorated}：decorated = 截图里有装饰符号但 OCR 读不出来
+  // input 可以是字符串，或 OCR/交互结果 {name, decorated, steamId}：decorated = 截图里有装饰符号但 OCR 读不出来
   const raw=typeof input==='string'?input:input?.name;const decorated=typeof input==='object'&&!!input?.decorated;
+  const lockedId=typeof input==='object'&&isSteamId(input?.steamId)?input.steamId:null;
+  if(lockedId){
+    const label=cleanKeyword(raw)||lockedId;
+    const stats=await getStats(lockedId);
+    if(stats.status!=='ready'){
+      const why={hidden:'资料未公开',missing:'无比赛数据',error:'查询失败'}[stats?.status]||'不可用';
+      return {status:'excluded',input:label,reason:`${why}${stats?.message?'：'+stats.message:''}`,alternatives:[]};
+    }
+    return {status:'confirmed',input:label,steamId:lockedId,name:stats.name||cleanKeyword(raw)||lockedId,stats,alternatives:[],reason:'手动选定账号'};
+  }
   const a=parseArg(raw);
   if(a.kind==='invalid')return {status:'excluded',input:a.input,reason:a.reason,alternatives:[]};
   let pool,status,reason,alternatives=[];

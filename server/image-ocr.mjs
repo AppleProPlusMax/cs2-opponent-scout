@@ -95,7 +95,7 @@ export function findColumns(boxes,width){
 
 export function extractNames(boxes,{width}={}){
   const out=[];const seen=new Set();
-  for(const b of [...boxes].sort((a,b)=>a.cy-b.cy)){
+  for(const b of [...boxes].sort((a,b)=>(a.column??0)-(b.column??0)||a.cy-b.cy)){
     const raw=b.text.trim();const {name,trimmed}=cleanName(raw);const c=core(name);
     if(c.length<2||c.length>24||NOISE.test(name)||NOISE.test(c)||WATERMARK.test(c)||MAPS.test(name))continue;
     if(width&&b.x1<width*0.12)continue; // 左边缘的零碎文字

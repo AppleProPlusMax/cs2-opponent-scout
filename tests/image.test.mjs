@@ -83,10 +83,17 @@ test('inspectImage uses EXIF-oriented size; rejects oversized sides',async()=>{
  const huge=await sharp({create:{width:8001,height:8,channels:3,background:'#000'}}).png().toBuffer();
  await assert.rejects(inspectImage(huge),/尺寸异常/);
 });
-test('columnWarning flags two-team screenshots; extractNames treats missing conf as low',()=>{
+test('columnWarning flags two-team screenshots; extractNames keeps column order and treats missing conf as low',()=>{
  assert.equal(columnWarning(1),null);assert.match(columnWarning(2),/2 列/);
  const n=extractNames([{text:'某某玩家',conf:undefined,cx:145,cy:40,x0:120,x1:170,y0:30,y1:50,w:50,h:20}],{width:210});
  assert.equal(n[0].low,true);assert.equal(n[0].confidence,0);
+ const twoCols=extractNames([
+  {text:'左队一号',conf:0.98,cx:120,cy:100,x0:90,x1:150,y0:90,y1:110,w:60,h:20,column:0},
+  {text:'右队一号',conf:0.98,cx:420,cy:98,x0:390,x1:450,y0:88,y1:108,w:60,h:20,column:1},
+  {text:'左队二号',conf:0.98,cx:120,cy:160,x0:90,x1:150,y0:150,y1:170,w:60,h:20,column:0},
+  {text:'右队二号',conf:0.98,cx:420,cy:158,x0:390,x1:450,y0:148,y1:168,w:60,h:20,column:1},
+ ],{width:600});
+ assert.deepEqual(twoCols.map(x=>x.name),['左队一号','左队二号','右队一号','右队二号']);
 });
 
 test('HTTP: Cache-Control on OCR hit, Retry-After on burst analysis, same image is queued not 429',{timeout:90000},async t=>{

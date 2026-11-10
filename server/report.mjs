@@ -4,7 +4,8 @@ const f=(v,d=2)=>typeof v==='number'?v.toFixed(d):'—';
 const CONF={low:'样本少',medium:'中等',high:'充足'};
 const md=s=>String(s??'').replace(/\|/g,'\\|');
 export function buildReport(opp,mine=[]){
-  const dedupe=list=>{const seen=new Set();return list.map(r=>{if(r.steamId&&seen.has(r.steamId))return {...r,status:'excluded',reason:'与前面的名字解析到同一账号，已去重',stats:null};if(r.steamId)seen.add(r.steamId);return r;});};
+  const seen=new Set();
+  const dedupe=list=>list.map(r=>{if(r.steamId&&seen.has(r.steamId))return {...r,status:'excluded',reason:'与前面的名字解析到同一账号，已去重',stats:null};if(r.steamId)seen.add(r.steamId);return r;});
   opp=dedupe(opp);mine=dedupe(mine);
   const used=t=>(t==='opp'?opp:mine).filter(r=>r.status!=='excluded');
   const players=[...used('opp').map(r=>({...r.stats,steamId:r.steamId,name:r.name,team:'opp'})),...used('mine').map(r=>({...r.stats,steamId:r.steamId,name:r.name,team:'mine'}))];

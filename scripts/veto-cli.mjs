@@ -25,7 +25,7 @@ export function isCliEntry(metaUrl,argv1){
 export function parseCli(argv){
   const opp=[],mine=[],images=[],mineImages=[];let target=opp,json=false,cache=true;
   for(let i=0;i<argv.length;i++){const a=argv[i];
-    if(a==='--image'||a==='--mine-image'){const f=argv[++i];if(!f)throw Error(a+' 需要图片路径');(a==='--image'?images:mineImages).push(f);continue;}
+    if(a==='--image'||a==='--mine-image'){const f=argv[++i];if(!f||f.startsWith('-'))throw Error(a+' 需要图片路径');(a==='--image'?images:mineImages).push(f);continue;}
     if(a==='--mine'){target=mine;continue;}if(a==='--opp'){target=opp;continue;}if(a==='--json'){json=true;continue;}if(a==='--no-cache'){cache=false;continue;}if(a==='-h'||a==='--help')return {help:true};target.push(a);}
   if(opp.length>5||mine.length>5)throw Error('每队最多 5 人');
   return {opp,mine,images,mineImages,json,cache};
