@@ -1,0 +1,14 @@
+{
+  "checkedAtSGT": "2026-11-10 17:40:58 SGT",
+  "endpoint": "POST https://api.wmpvp.com/api/v2/csgo/pvpDetailStats",
+  "requests": 1,
+  "status": "ready",
+  "matches": 328,
+  "kd": 0.96,
+  "adr": 76.41,
+  "winRate": 0.44,
+  "hs": 0.53,
+  "score": null,
+  "source": "完美电竞内部接口 · 社区资料 / 非官方开放 API",
+  "message": null
+}

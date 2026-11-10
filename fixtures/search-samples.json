@@ -1,0 +1,455 @@
+{
+ "_note": "2026-11-10 18:0x SGT 完美 appengine 搜索第1页真实响应（仅保留所需字段），用于回归测试。",
+ "responses": {
+  "用户2764643": {
+   "code": 1,
+   "result": [
+    {
+     "steamId": "76561199732764643",
+     "pvpNickName": "用户2764643",
+     "appNickName": "2396439550",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561199782764643",
+     "pvpNickName": "用户2764643",
+     "appNickName": "陈小春超级魅魔",
+     "pvpScore": 1483,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561199093698220",
+     "pvpNickName": "用户用户用户用户用户用户用户用户用户",
+     "appNickName": "Diego",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/a8/82/a882d33fb6ce0418021b04eb830e6b2d1746455177.png"
+    },
+    {
+     "steamId": "76561199819656501",
+     "pvpNickName": "用户用户用户用户用户用户",
+     "appNickName": "kctfbwbc245",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561198980514137",
+     "pvpNickName": "用户用户用户用户用户用户用户用户用户用户",
+     "appNickName": "xix",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/9671ac070c312e6f16beee2824acb94c169eb42e.jpg"
+    },
+    {
+     "steamId": "76561198887314275",
+     "pvpNickName": "用户用户用户用户用户",
+     "appNickName": "PW1446032439",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/eb/b6/ebb6b04633d88765a327d4419c4d337a1712055070.png"
+    },
+    {
+     "steamId": "76561199198382923",
+     "pvpNickName": "用户 用户用户用户用户",
+     "appNickName": "Die Nin",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/92/79/9279c2ce75c73264bfd28d285371ffb81738574168.jpeg"
+    },
+    {
+     "steamId": "76561198895328501",
+     "pvpNickName": "用户用户用户用户",
+     "appNickName": "正宗潮汕砂锅粥",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561199696596256",
+     "pvpNickName": "用户 用户 用户",
+     "appNickName": "PW9063181916",
+     "pvpScore": 2064,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561199103622363",
+     "pvpNickName": "用户用户用户？",
+     "appNickName": "PW1782334765",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    }
+   ]
+  },
+  "◢◤Avicii◥◣": {
+   "code": 1,
+   "result": [
+    {
+     "steamId": "76561199064505167",
+     "pvpNickName": "AVICII",
+     "appNickName": "zkr61432",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/a3f999ba29d9f75982affe5e357956177e5bdcc1.jpg"
+    },
+    {
+     "steamId": "76561199264909421",
+     "pvpNickName": "⚡Avicii",
+     "appNickName": "传奇跳跳",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/78/1c/781cf1f6482b79abf97a80570c03cb8d1693655087.png"
+    },
+    {
+     "steamId": "76561199101874567",
+     "pvpNickName": "◢  Avicii  ◤",
+     "appNickName": "王雷不会卖鱼",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/e77d59e00cc2668e15574c7d68c55dc730a7b40b.jpg"
+    },
+    {
+     "steamId": "76561198798550221",
+     "pvpNickName": "◢Avicii ◤",
+     "appNickName": "内格夫教父",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/310c6cbbef301d9fe0ae6cc9c7ab6172fa0a4579.jpg"
+    },
+    {
+     "steamId": "76561198439570068",
+     "pvpNickName": "♡AVICII♡",
+     "appNickName": "♡AVICII♡",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/fa5c3cd49793ec2421bce5199a0bb72906e9e6a1.jpg"
+    },
+    {
+     "steamId": "76561198448308447",
+     "pvpNickName": "Avicii",
+     "appNickName": "Avicii",
+     "pvpScore": 0,
+     "pvpAvatar": "https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/bc/bcdb367c711712d9670430b043eb8519327114fe_full.jpg"
+    },
+    {
+     "steamId": "76561198994183429",
+     "pvpNickName": "AVICII",
+     "appNickName": "AVICII",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/f7f139968e0f964c00561cb48c3725332222ec80.jpg"
+    },
+    {
+     "steamId": "76561199162225105",
+     "pvpNickName": "Avicii",
+     "appNickName": "Avicii",
+     "pvpScore": 0,
+     "pvpAvatar": "https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg"
+    },
+    {
+     "steamId": "76561198856235135",
+     "pvpNickName": "Avicii",
+     "appNickName": "Avicii",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/790c1d8d2c262b8b6da9b1a9b42ba738c0bf3f81.jpg"
+    },
+    {
+     "steamId": "76561199166604462",
+     "pvpNickName": "AviCiI",
+     "appNickName": "池沼淳平",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/9f/9e/9f9efe2b892a1062a33749c466b516e31715250852.png"
+    }
+   ]
+  },
+  "我的大巴好基": {
+   "code": 1,
+   "result": [
+    {
+     "steamId": "76561199204459818",
+     "pvpNickName": "我的大巴好基",
+     "appNickName": "江鹿邑",
+     "pvpScore": 1650,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561199317051526",
+     "pvpNickName": "大巴基的我",
+     "appNickName": "a1qbxteq",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561198413060101",
+     "pvpNickName": "基大巴",
+     "appNickName": "大帆哥",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/d2957ceee03636e76ab039dec1735d10074fe79c.jpg"
+    },
+    {
+     "steamId": "76561198429784087",
+     "pvpNickName": "大巴基",
+     "appNickName": "牌家军",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/f2/50/f2508d0856ed361ebd303801f4798d8b1673956205.jpg"
+    },
+    {
+     "steamId": "76561198680103250",
+     "pvpNickName": "我的大巴好挤",
+     "appNickName": "PW8907327891",
+     "pvpScore": 1268,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561199759488101",
+     "pvpNickName": "好挤的大巴好挤的大巴",
+     "appNickName": "PW6379417783",
+     "pvpScore": 1423,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/d0/59/d059ec0a2f75daf53b4cf300bb732f131790862717.webp"
+    },
+    {
+     "steamId": "76561199207583383",
+     "pvpNickName": "牢基的大巴",
+     "appNickName": "do99ie",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/0e/1f/0e1f8ac84c06728645c44ea148c0f4f21761214825.png"
+    },
+    {
+     "steamId": "76561199707410193",
+     "pvpNickName": "我好挤的大巴",
+     "appNickName": "PW2563818166",
+     "pvpScore": 1608,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/20/a9/20a93a6a9d7b3cad3e4eab78833a80001751896721.jpeg"
+    },
+    {
+     "steamId": "76561198991203499",
+     "pvpNickName": "基尼大巴",
+     "appNickName": "291418923",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/9c/55/9c555db2bf25234dfd7fcb4d5295e9a11650713663.jpeg"
+    },
+    {
+     "steamId": "76561199477579014",
+     "pvpNickName": "我大巴好挤",
+     "appNickName": "言语积攒沉默",
+     "pvpScore": 1231,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/33/a2/33a2d4f38e70a73edbd736fb6fff07c61788758130.webp"
+    }
+   ]
+  },
+  "小火龙YEYA": {
+   "code": 1,
+   "result": [
+    {
+     "steamId": "76561199586842224",
+     "pvpNickName": "小火龙YEYA",
+     "appNickName": "小火龙yeya",
+     "pvpScore": 1805,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561199761170150",
+     "pvpNickName": "小火小火龙。",
+     "appNickName": "qkjlpgldwbkyow",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/e8/78/e8783c4b13cc7a8e79f2851ae7d103b51724432428.png"
+    },
+    {
+     "steamId": "76561199886398169",
+     "pvpNickName": "YEYA",
+     "appNickName": "YEYA",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/3d/a1/3da1eaf496ab72e6f2d0fe09f83870891780952411.jpeg"
+    },
+    {
+     "steamId": "76561199406815036",
+     "pvpNickName": "小火小火龙",
+     "appNickName": "小火小火龙",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/09/15/0915a49bea8b75bd2a869bb8b00eb8171709879465.jpeg"
+    },
+    {
+     "steamId": "76561198449170044",
+     "pvpNickName": "小火小火小火龙",
+     "appNickName": "B-ROBO 蝎子莱莱",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/49fd5038dc446f7278b7968c0936c694e8e49978.jpg"
+    },
+    {
+     "steamId": "76561198430552115",
+     "pvpNickName": "小火龙",
+     "appNickName": "小火龙",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561198329573622",
+     "pvpNickName": "小火龙",
+     "appNickName": "GBack",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/d29345a9ea9b262f3226d13deb59d79326338f85.jpg"
+    },
+    {
+     "steamId": "76561199526082893",
+     "pvpNickName": "小火龙🥜",
+     "appNickName": "viktoriia.goncharova.14.7.1972",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/49/84/4984404e3be6a8df34bcb129ed0b60751691390825.png"
+    },
+    {
+     "steamId": "76561198214405961",
+     "pvpNickName": "🔥小火龙🔥",
+     "appNickName": "PW3130632520",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/39/46/39469f178e3046f736f8d69e9dd5ab0b1648086568.png"
+    },
+    {
+     "steamId": "76561199177533140",
+     "pvpNickName": "　小火龙　",
+     "appNickName": "PW9730056790",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/ab/d3/abd334106a0087d6e31299fccae08b801640937720.jpg"
+    }
+   ]
+  },
+  "完美霸霸": {
+   "code": 1,
+   "result": [
+    {
+     "steamId": "76561199850054221",
+     "pvpNickName": "完美霸霸",
+     "appNickName": "w1239871227",
+     "pvpScore": 1609,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561199486640845",
+     "pvpNickName": "完美宇霸霸",
+     "appNickName": "PW2598639291",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561198862530505",
+     "pvpNickName": "霸霸霸霸霸霸霸霸霸霸霸霸霸霸霸霸霸霸霸",
+     "appNickName": "Kirito",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/be/9c/be9c023bd9c846c09db360b6e1b647331649959101.jpg"
+    },
+    {
+     "steamId": "76561199325071037",
+     "pvpNickName": "霸霸霸霸霸霸霸霸霸霸霸霸霸霸霸霸霸霸霸霸",
+     "appNickName": "147086918",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/1d/15/1d15e3ba319ecbcd35dcfd0c886edda91671729656.jpg"
+    },
+    {
+     "steamId": "76561198414234767",
+     "pvpNickName": "霸霸霸霸霸霸霸",
+     "appNickName": "PW8991968739",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/2c/3c/2c3c1ff91f2b9a638d09e88bea53eb791744101707.jpeg"
+    },
+    {
+     "steamId": "76561199053952436",
+     "pvpNickName": "霸霸霸霸霸霸霸霸霸霸霸霸叔",
+     "appNickName": "PW9611480721",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/a1/df/a1df3c373e84eb828df2bf2d6b25fa4c1653864922.jpeg"
+    },
+    {
+     "steamId": "76561199031999057",
+     "pvpNickName": "霸霸霸霸霸",
+     "appNickName": "PW7615592875",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561199675980022",
+     "pvpNickName": "王霸霸霸霸霸霸霸霸霸霸",
+     "appNickName": "王霸霸",
+     "pvpScore": 1528,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/e3/62/e3620c2ce3036695095bd49832a27e9e1757311956.png"
+    },
+    {
+     "steamId": "76561198448567781",
+     "pvpNickName": "霸霸霸霸！",
+     "appNickName": "PW3149258355",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    },
+    {
+     "steamId": "76561198679836509",
+     "pvpNickName": "奕可的霸霸霸霸霸霸霸霸霸霸霸霸霸霸霸霸",
+     "appNickName": "1934789732",
+     "pvpScore": 1432,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/de/65/de65a74d484904ece1a4dbdf62ccbf7f1607501754.png?v=20250710"
+    }
+   ]
+  },
+  "Avicii": {
+   "code": 1,
+   "result": [
+    {
+     "steamId": "76561198368664929",
+     "pvpNickName": "Avicii",
+     "appNickName": "匿名用户",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/9bd6afe5ac2ade1aaf20894ef751a92b4d195287.jpg"
+    },
+    {
+     "steamId": "76561198963929843",
+     "pvpNickName": "Avicii",
+     "appNickName": "Avicii",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/a8f49b4dfef767b0ae810084175c2f7d646855b1.jpg"
+    },
+    {
+     "steamId": "76561198448308447",
+     "pvpNickName": "Avicii",
+     "appNickName": "Avicii",
+     "pvpScore": 0,
+     "pvpAvatar": "https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/bc/bcdb367c711712d9670430b043eb8519327114fe_full.jpg"
+    },
+    {
+     "steamId": "76561199162225105",
+     "pvpNickName": "Avicii",
+     "appNickName": "Avicii",
+     "pvpScore": 0,
+     "pvpAvatar": "https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/fe/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg"
+    },
+    {
+     "steamId": "76561198856235135",
+     "pvpNickName": "Avicii",
+     "appNickName": "Avicii",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/790c1d8d2c262b8b6da9b1a9b42ba738c0bf3f81.jpg"
+    },
+    {
+     "steamId": "76561199074221857",
+     "pvpNickName": "Avicii",
+     "appNickName": "蓝蓝蓝胖子",
+     "pvpScore": 0,
+     "pvpAvatar": "https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/a8/a88992db141db47a94aa4a1d51d164982f497f03_full.jpg"
+    },
+    {
+     "steamId": "76561199140888294",
+     "pvpNickName": "Avicii",
+     "appNickName": "Avicii",
+     "pvpScore": 0,
+     "pvpAvatar": "https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/9e/9e65bcebf46a6ce450bc33c25f494a2721eb3525_full.jpg"
+    },
+    {
+     "steamId": "76561198416475073",
+     "pvpNickName": "Avicii",
+     "appNickName": "Avicii",
+     "pvpScore": 0,
+     "pvpAvatar": "https://cdn.wmpvp.com/avatars/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb.jpg"
+    },
+    {
+     "steamId": "76561199017887458",
+     "pvpNickName": "Avicii",
+     "appNickName": "Avicii",
+     "pvpScore": 0,
+     "pvpAvatar": "https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/28/28fbc0f1e7bc7e8aaa1fa777752c2ef971e6b4c1_full.jpg"
+    },
+    {
+     "steamId": "76561198185842928",
+     "pvpNickName": "Avicii",
+     "appNickName": "Avicii",
+     "pvpScore": 0,
+     "pvpAvatar": "https://img.wmpvp.com/pvp/5b/d8/5bd8d6f2cf45e762a2ee7d94a87527db1783256067.webp"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,104 @@
+{
+ "checkedAt": "2026/11/10 17:57:14 SGT",
+ "steamId": "76561198679263757",
+ "status": "ready",
+ "matches": 328,
+ "winRate": 0.44,
+ "mapStats": [
+  {
+   "map": "de_dust2",
+   "name": "炙热沙城Ⅱ",
+   "matches": 327,
+   "wins": 143,
+   "ratingSum": 341.73007,
+   "adrSum": 24994,
+   "rating": 1.0450460856269113,
+   "adr": 76.434250764526
+  },
+  {
+   "map": "de_mirage",
+   "name": "荒漠迷城",
+   "matches": 1,
+   "wins": 0,
+   "ratingSum": 0.82,
+   "adrSum": 68,
+   "rating": 0.82,
+   "adr": 68
+  }
+ ],
+ "matrix": [
+  {
+   "map": "de_ancient",
+   "n": 0,
+   "rawWin": null,
+   "shrunkWin": 0.5,
+   "rating": null,
+   "adr": null,
+   "comfort": 40
+  },
+  {
+   "map": "de_anubis",
+   "n": 0,
+   "rawWin": null,
+   "shrunkWin": 0.5,
+   "rating": null,
+   "adr": null,
+   "comfort": 40
+  },
+  {
+   "map": "de_cache",
+   "n": 0,
+   "rawWin": null,
+   "shrunkWin": 0.5,
+   "rating": null,
+   "adr": null,
+   "comfort": 40
+  },
+  {
+   "map": "de_dust2",
+   "n": 327,
+   "rawWin": 0.437,
+   "shrunkWin": 0.439,
+   "rating": 1.045,
+   "adr": 76.4,
+   "comfort": 54.7
+  },
+  {
+   "map": "de_inferno",
+   "n": 0,
+   "rawWin": null,
+   "shrunkWin": 0.5,
+   "rating": null,
+   "adr": null,
+   "comfort": 40
+  },
+  {
+   "map": "de_mirage",
+   "n": 1,
+   "rawWin": 0,
+   "shrunkWin": 0.444,
+   "rating": 0.82,
+   "adr": 68,
+   "comfort": 31.9
+  },
+  {
+   "map": "de_nuke",
+   "n": 0,
+   "rawWin": null,
+   "shrunkWin": 0.5,
+   "rating": null,
+   "adr": null,
+   "comfort": 40
+  }
+ ],
+ "ban": [
+  "de_dust2",
+  "de_ancient",
+  "de_anubis"
+ ],
+ "pick": [
+  "de_mirage",
+  "de_anubis",
+  "de_cache"
+ ]
+}

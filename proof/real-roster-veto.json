@@ -1,0 +1,675 @@
+{
+ "note": "2026-11-10 真实查询，3名已确认对手",
+ "matrix": {
+  "pool": {
+   "asOf": "2026-11-10",
+   "label": "CS2 Active Duty（2026-07-08 起：Cache 替换 Overpass）",
+   "sources": [
+    "https://senseos.gg/guides/counter-strike-2/map-pool-history/",
+    "https://boostpirate.com/guides/cs2-map-pool"
+   ],
+   "note": "完美平台天梯实际可选图池与 BP 规则未公开核实，可能有每周禁图；以客户端显示为准。"
+  },
+  "k": 8,
+  "maps": [
+   {
+    "id": "de_ancient",
+    "zh": "远古遗迹",
+    "en": "Ancient",
+    "opp": {
+     "available": 3,
+     "total": 3,
+     "unavailable": {
+      "hidden": 0,
+      "missing": 0,
+      "error": 0,
+      "pending": 0
+     },
+     "matches": 5,
+     "wins": 3,
+     "rawWin": 0.6,
+     "shrunkWin": 0.538,
+     "rating": 1.294,
+     "adr": 94.6,
+     "comfort": 50,
+     "best": {
+      "steamId": "76561199850054221",
+      "name": "完美霸霸",
+      "matches": 4,
+      "winRate": 0.5,
+      "comfort": 57.4
+     },
+     "worst": {
+      "steamId": "76561199204459818",
+      "name": "我的大巴好基",
+      "matches": 0,
+      "winRate": null,
+      "comfort": 40
+     },
+     "perPlayer": [
+      {
+       "steamId": "76561199204459818",
+       "n": 0,
+       "rawWin": null,
+       "comfort": 40,
+       "listed": false
+      },
+      {
+       "steamId": "76561199586842224",
+       "n": 1,
+       "rawWin": 1,
+       "comfort": 52.6,
+       "listed": true
+      },
+      {
+       "steamId": "76561199850054221",
+       "n": 4,
+       "rawWin": 0.5,
+       "comfort": 57.4,
+       "listed": true
+      }
+     ],
+     "confidence": "low"
+    },
+    "mine": null,
+    "delta": null
+   },
+   {
+    "id": "de_anubis",
+    "zh": "阿努比斯",
+    "en": "Anubis",
+    "opp": {
+     "available": 3,
+     "total": 3,
+     "unavailable": {
+      "hidden": 0,
+      "missing": 0,
+      "error": 0,
+      "pending": 0
+     },
+     "matches": 1,
+     "wins": 0,
+     "rawWin": 0,
+     "shrunkWin": 0.444,
+     "rating": 1.07,
+     "adr": 73,
+     "comfort": 38.2,
+     "best": {
+      "steamId": "76561199204459818",
+      "name": "我的大巴好基",
+      "matches": 0,
+      "winRate": null,
+      "comfort": 40
+     },
+     "worst": {
+      "steamId": "76561199850054221",
+      "name": "完美霸霸",
+      "matches": 1,
+      "winRate": 0,
+      "comfort": 34.7
+     },
+     "perPlayer": [
+      {
+       "steamId": "76561199204459818",
+       "n": 0,
+       "rawWin": null,
+       "comfort": 40,
+       "listed": false
+      },
+      {
+       "steamId": "76561199586842224",
+       "n": 0,
+       "rawWin": null,
+       "comfort": 40,
+       "listed": false
+      },
+      {
+       "steamId": "76561199850054221",
+       "n": 1,
+       "rawWin": 0,
+       "comfort": 34.7,
+       "listed": true
+      }
+     ],
+     "confidence": "low"
+    },
+    "mine": null,
+    "delta": null
+   },
+   {
+    "id": "de_cache",
+    "zh": "死城之谜",
+    "en": "Cache",
+    "opp": {
+     "available": 3,
+     "total": 3,
+     "unavailable": {
+      "hidden": 0,
+      "missing": 0,
+      "error": 0,
+      "pending": 0
+     },
+     "matches": 0,
+     "wins": 0,
+     "rawWin": null,
+     "shrunkWin": 0.5,
+     "rating": null,
+     "adr": null,
+     "comfort": 40,
+     "best": {
+      "steamId": "76561199204459818",
+      "name": "我的大巴好基",
+      "matches": 0,
+      "winRate": null,
+      "comfort": 40
+     },
+     "worst": {
+      "steamId": "76561199850054221",
+      "name": "完美霸霸",
+      "matches": 0,
+      "winRate": null,
+      "comfort": 40
+     },
+     "perPlayer": [
+      {
+       "steamId": "76561199204459818",
+       "n": 0,
+       "rawWin": null,
+       "comfort": 40,
+       "listed": false
+      },
+      {
+       "steamId": "76561199586842224",
+       "n": 0,
+       "rawWin": null,
+       "comfort": 40,
+       "listed": false
+      },
+      {
+       "steamId": "76561199850054221",
+       "n": 0,
+       "rawWin": null,
+       "comfort": 40,
+       "listed": false
+      }
+     ],
+     "confidence": "low"
+    },
+    "mine": null,
+    "delta": null
+   },
+   {
+    "id": "de_dust2",
+    "zh": "炙热沙城Ⅱ",
+    "en": "Dust II",
+    "opp": {
+     "available": 3,
+     "total": 3,
+     "unavailable": {
+      "hidden": 0,
+      "missing": 0,
+      "error": 0,
+      "pending": 0
+     },
+     "matches": 270,
+     "wins": 126,
+     "rawWin": 0.467,
+     "shrunkWin": 0.468,
+     "rating": 1.134,
+     "adr": 82.4,
+     "comfort": 70,
+     "best": {
+      "steamId": "76561199586842224",
+      "name": "小火龙YEYA",
+      "matches": 36,
+      "winRate": 0.472,
+      "comfort": 73.1
+     },
+     "worst": {
+      "steamId": "76561199204459818",
+      "name": "我的大巴好基",
+      "matches": 217,
+      "winRate": 0.465,
+      "comfort": 63.9
+     },
+     "perPlayer": [
+      {
+       "steamId": "76561199204459818",
+       "n": 217,
+       "rawWin": 0.465,
+       "comfort": 63.9,
+       "listed": true
+      },
+      {
+       "steamId": "76561199586842224",
+       "n": 36,
+       "rawWin": 0.472,
+       "comfort": 73.1,
+       "listed": true
+      },
+      {
+       "steamId": "76561199850054221",
+       "n": 17,
+       "rawWin": 0.471,
+       "comfort": 73,
+       "listed": true
+      }
+     ],
+     "confidence": "high"
+    },
+    "mine": null,
+    "delta": null
+   },
+   {
+    "id": "de_inferno",
+    "zh": "炼狱小镇",
+    "en": "Inferno",
+    "opp": {
+     "available": 3,
+     "total": 3,
+     "unavailable": {
+      "hidden": 0,
+      "missing": 0,
+      "error": 0,
+      "pending": 0
+     },
+     "matches": 20,
+     "wins": 5,
+     "rawWin": 0.25,
+     "shrunkWin": 0.321,
+     "rating": 1.083,
+     "adr": 79.3,
+     "comfort": 36.1,
+     "best": {
+      "steamId": "76561199850054221",
+      "name": "完美霸霸",
+      "matches": 0,
+      "winRate": null,
+      "comfort": 40
+     },
+     "worst": {
+      "steamId": "76561199586842224",
+      "name": "小火龙YEYA",
+      "matches": 4,
+      "winRate": 0,
+      "comfort": 32.2
+     },
+     "perPlayer": [
+      {
+       "steamId": "76561199204459818",
+       "n": 16,
+       "rawWin": 0.313,
+       "comfort": 36.2,
+       "listed": true
+      },
+      {
+       "steamId": "76561199586842224",
+       "n": 4,
+       "rawWin": 0,
+       "comfort": 32.2,
+       "listed": true
+      },
+      {
+       "steamId": "76561199850054221",
+       "n": 0,
+       "rawWin": null,
+       "comfort": 40,
+       "listed": false
+      }
+     ],
+     "confidence": "medium"
+    },
+    "mine": null,
+    "delta": null
+   },
+   {
+    "id": "de_mirage",
+    "zh": "荒漠迷城",
+    "en": "Mirage",
+    "opp": {
+     "available": 3,
+     "total": 3,
+     "unavailable": {
+      "hidden": 0,
+      "missing": 0,
+      "error": 0,
+      "pending": 0
+     },
+     "matches": 60,
+     "wins": 27,
+     "rawWin": 0.45,
+     "shrunkWin": 0.456,
+     "rating": 1.127,
+     "adr": 83.4,
+     "comfort": 64.1,
+     "best": {
+      "steamId": "76561199850054221",
+      "name": "完美霸霸",
+      "matches": 15,
+      "winRate": 0.667,
+      "comfort": 84.7
+     },
+     "worst": {
+      "steamId": "76561199204459818",
+      "name": "我的大巴好基",
+      "matches": 32,
+      "winRate": 0.281,
+      "comfort": 35
+     },
+     "perPlayer": [
+      {
+       "steamId": "76561199204459818",
+       "n": 32,
+       "rawWin": 0.281,
+       "comfort": 35,
+       "listed": true
+      },
+      {
+       "steamId": "76561199586842224",
+       "n": 13,
+       "rawWin": 0.615,
+       "comfort": 72.6,
+       "listed": true
+      },
+      {
+       "steamId": "76561199850054221",
+       "n": 15,
+       "rawWin": 0.667,
+       "comfort": 84.7,
+       "listed": true
+      }
+     ],
+     "confidence": "high"
+    },
+    "mine": null,
+    "delta": null
+   },
+   {
+    "id": "de_nuke",
+    "zh": "核子危机",
+    "en": "Nuke",
+    "opp": {
+     "available": 3,
+     "total": 3,
+     "unavailable": {
+      "hidden": 0,
+      "missing": 0,
+      "error": 0,
+      "pending": 0
+     },
+     "matches": 4,
+     "wins": 3,
+     "rawWin": 0.75,
+     "shrunkWin": 0.583,
+     "rating": 1.473,
+     "adr": 111.8,
+     "comfort": 54,
+     "best": {
+      "steamId": "76561199586842224",
+      "name": "小火龙YEYA",
+      "matches": 2,
+      "winRate": 1,
+      "comfort": 68.7
+     },
+     "worst": {
+      "steamId": "76561199204459818",
+      "name": "我的大巴好基",
+      "matches": 0,
+      "winRate": null,
+      "comfort": 40
+     },
+     "perPlayer": [
+      {
+       "steamId": "76561199204459818",
+       "n": 0,
+       "rawWin": null,
+       "comfort": 40,
+       "listed": false
+      },
+      {
+       "steamId": "76561199586842224",
+       "n": 2,
+       "rawWin": 1,
+       "comfort": 68.7,
+       "listed": true
+      },
+      {
+       "steamId": "76561199850054221",
+       "n": 2,
+       "rawWin": 0.5,
+       "comfort": 53.2,
+       "listed": true
+      }
+     ],
+     "confidence": "low"
+    },
+    "mine": null,
+    "delta": null
+   }
+  ],
+  "ban": [
+   {
+    "id": "de_dust2",
+    "zh": "炙热沙城Ⅱ",
+    "en": "Dust II",
+    "score": 70,
+    "confidence": "high",
+    "reason": "对手 270 场 · 收缩胜率 47% · 最强 小火龙YEYA"
+   },
+   {
+    "id": "de_mirage",
+    "zh": "荒漠迷城",
+    "en": "Mirage",
+    "score": 64.1,
+    "confidence": "high",
+    "reason": "对手 60 场 · 收缩胜率 46% · 最强 完美霸霸"
+   },
+   {
+    "id": "de_nuke",
+    "zh": "核子危机",
+    "en": "Nuke",
+    "score": 54,
+    "confidence": "low",
+    "reason": "对手 4 场 · 收缩胜率 58% · 最强 小火龙YEYA"
+   }
+  ],
+  "pick": [
+   {
+    "id": "de_inferno",
+    "zh": "炼狱小镇",
+    "en": "Inferno",
+    "score": 13.9,
+    "basis": "50 − 对手舒适度",
+    "confidence": "medium",
+    "reason": "对手 20 场 · 收缩胜率 32% · 最弱 小火龙YEYA"
+   },
+   {
+    "id": "de_anubis",
+    "zh": "阿努比斯",
+    "en": "Anubis",
+    "score": 11.8,
+    "basis": "50 − 对手舒适度",
+    "confidence": "low",
+    "reason": "对手 1 场 · 收缩胜率 44% · 最弱 完美霸霸"
+   },
+   {
+    "id": "de_cache",
+    "zh": "死城之谜",
+    "en": "Cache",
+    "score": 10,
+    "basis": "50 − 对手舒适度",
+    "confidence": "low",
+    "reason": "对手 0 场 · 收缩胜率 50% · 最弱 完美霸霸"
+   }
+  ],
+  "oppReady": 3,
+  "mineReady": 0,
+  "oppTotal": 3,
+  "mineTotal": 0
+ },
+ "players": [
+  {
+   "steamId": "76561199204459818",
+   "name": "我的大巴好基",
+   "status": "ready",
+   "matches": 265,
+   "winRate": 0.43,
+   "rating": 1.02,
+   "adr": 79.88,
+   "mapStats": [
+    {
+     "map": "de_dust2",
+     "name": "炙热沙城Ⅱ",
+     "matches": 217,
+     "wins": 101,
+     "ratingSum": 238.64001,
+     "adrSum": 17361,
+     "rating": 1.0997235483870966,
+     "adr": 80.00460829493088
+    },
+    {
+     "map": "de_mirage",
+     "name": "荒漠迷城",
+     "matches": 32,
+     "wins": 9,
+     "ratingSum": 34.11,
+     "adrSum": 2596,
+     "rating": 1.0659375,
+     "adr": 81.125
+    },
+    {
+     "map": "de_inferno",
+     "name": "炼狱小镇",
+     "matches": 16,
+     "wins": 5,
+     "ratingSum": 16.380001,
+     "adrSum": 1210,
+     "rating": 1.0237500625,
+     "adr": 75.625
+    }
+   ]
+  },
+  {
+   "steamId": "76561199586842224",
+   "name": "小火龙YEYA",
+   "status": "ready",
+   "matches": 56,
+   "winRate": 0.5,
+   "rating": 1.18,
+   "adr": 89.16,
+   "mapStats": [
+    {
+     "map": "de_dust2",
+     "name": "炙热沙城Ⅱ",
+     "matches": 36,
+     "wins": 17,
+     "ratingSum": 44.849995,
+     "adrSum": 3204,
+     "rating": 1.2458331944444445,
+     "adr": 89
+    },
+    {
+     "map": "de_mirage",
+     "name": "荒漠迷城",
+     "matches": 13,
+     "wins": 8,
+     "ratingSum": 14.99,
+     "adrSum": 1092,
+     "rating": 1.153076923076923,
+     "adr": 84
+    },
+    {
+     "map": "de_inferno",
+     "name": "炼狱小镇",
+     "matches": 4,
+     "wins": 0,
+     "ratingSum": 5.27,
+     "adrSum": 377,
+     "rating": 1.3175,
+     "adr": 94.25
+    },
+    {
+     "map": "de_nuke",
+     "name": "核子危机",
+     "matches": 2,
+     "wins": 2,
+     "ratingSum": 2.97,
+     "adrSum": 232,
+     "rating": 1.485,
+     "adr": 116
+    },
+    {
+     "map": "de_ancient",
+     "name": "远古遗迹",
+     "matches": 1,
+     "wins": 1,
+     "ratingSum": 1.18,
+     "adrSum": 88,
+     "rating": 1.18,
+     "adr": 88
+    }
+   ]
+  },
+  {
+   "steamId": "76561199850054221",
+   "name": "完美霸霸",
+   "status": "ready",
+   "matches": 39,
+   "winRate": 0.54,
+   "rating": 1.25,
+   "adr": 94.15,
+   "mapStats": [
+    {
+     "map": "de_dust2",
+     "name": "炙热沙城Ⅱ",
+     "matches": 17,
+     "wins": 8,
+     "ratingSum": 22.589998,
+     "adrSum": 1681,
+     "rating": 1.328823411764706,
+     "adr": 98.88235294117646
+    },
+    {
+     "map": "de_mirage",
+     "name": "荒漠迷城",
+     "matches": 15,
+     "wins": 10,
+     "ratingSum": 18.539999,
+     "adrSum": 1318,
+     "rating": 1.2359999333333334,
+     "adr": 87.86666666666666
+    },
+    {
+     "map": "de_ancient",
+     "name": "远古遗迹",
+     "matches": 4,
+     "wins": 2,
+     "ratingSum": 5.29,
+     "adrSum": 385,
+     "rating": 1.3225,
+     "adr": 96.25
+    },
+    {
+     "map": "de_nuke",
+     "name": "核子危机",
+     "matches": 2,
+     "wins": 1,
+     "ratingSum": 2.92,
+     "adrSum": 215,
+     "rating": 1.46,
+     "adr": 107.5
+    },
+    {
+     "map": "de_anubis",
+     "name": "阿努比斯",
+     "matches": 1,
+     "wins": 0,
+     "ratingSum": 1.07,
+     "adrSum": 73,
+     "rating": 1.07,
+     "adr": 73
+    }
+   ]
+  }
+ ]
+}

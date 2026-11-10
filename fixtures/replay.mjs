@@ -1,0 +1,14 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {makeRoster} from './demo.mjs';
+const base=path.dirname(fileURLToPath(import.meta.url));
+const file=path.resolve(process.argv[2]||path.join(base,'replay.log'));
+if(path.dirname(file)!==base||!file.endsWith('.log'))throw Error('只允许写入本项目 fixtures 目录的 .log 测试文件');
+await fs.appendFile(file,'');
+console.log('在演示设置页监听：'+file+'；两秒后追加第一份合成快照。');
+await new Promise(r=>setTimeout(r,2000));
+const r=makeRoster();await fs.appendFile(file,'SCOUT_FIXTURE '+JSON.stringify(r)+'\n');
+await new Promise(r=>setTimeout(r,2500));
+r.timestamp=Date.now();r.players.forEach(p=>p.side=p.side==='CT'?'T':'CT');await fs.appendFile(file,'SCOUT_FIXTURE '+JSON.stringify(r)+'\n');
+console.log('已写入换边前/后快照，稳定 teamId 未改变。合成测试，不是官方日志。');
