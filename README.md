@@ -1,8 +1,8 @@
 # FIVE / CS2 对手速览 · 选图助手
 
-> v0.4.1：默认页面为 **选图助手**。把对手面板截图拖进页面或用 CLI `--image`，程序自己识别昵称并给出 BAN / PICK。v0.4.1 修复了 Windows 下 CLI 入口和缓存路径，并裁剪安装体积（见 `docs/optimization.md`）。
+> v0.4.2：默认页面为 **选图助手**。把对手面板截图拖进页面或用 CLI `--image`，程序自己识别昵称并给出 BAN / PICK。本版打磨了深色电竞风界面与响应式排版，并继续优化首屏体积、OCR 队列与响应压缩（见 `docs/optimization.md`）。
 
-## 截图识别（v0.4.1，推荐）
+## 截图识别（推荐）
 
 **网页版：** 打开“选图助手”，把完美客户端的对手队伍面板或选图页截图**拖进去、点击选择，或直接 Ctrl+V 粘贴**。
 
@@ -255,12 +255,12 @@ server/stats.mjs      匿名API、字段白名单、缓存限流熔断
 server/index.mjs      本机HTTP/SSE、GSI与静态资源服务
 scripts/veto-cli.mjs  命令行分析（支持 --image）
 scripts/prune-native.mjs  安装后裁剪 onnxruntime 多余平台
-docs/optimization.md  v0.4.1 体积与性能数据
+docs/optimization.md  体积与性能数据（v0.4.1 / v0.4.2）
 fixtures/             合成名单、数据与重放脚本
 public/               静态资源
 proof/                界面截图、保存HTML、测试说明
 ```
 
-`npm test`：54 项，覆盖 ID 精度、OCR 样本、EXIF、Windows 路径、安装裁剪、缓存熔断、日志等。`npm run build` 构建生产前端。
+`npm test`：62 项，覆盖 ID 精度、OCR 样本、UI 工具、OCR 队列、gzip、HTTP 缓存/限流、EXIF、Windows 路径、安装裁剪等。`npm run build` 构建生产前端。
 
 **不要将测试合成数据或fixture日志说成用户真实战绩或官方日志格式。**

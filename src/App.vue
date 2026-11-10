@@ -1,61 +1,47 @@
 <script setup>
-import {computed,onMounted,onUnmounted,ref} from 'vue';
+import {onMounted,onUnmounted,ref,defineAsyncComponent} from 'vue';
 import VetoView from './VetoView.vue';
+import {formatHttpError} from './ui-utils.mjs';
+const DashboardView=defineAsyncComponent(()=>import('./DashboardView.vue'));
+const SetupView=defineAsyncComponent(()=>import('./SetupView.vue'));
 const props=defineProps({initialState:Object,initialTab:String});
 const state=ref(props.initialState||{cards:[],status:'waiting',log:{},game:{}}),connection=ref(false),tab=ref(props.initialTab||'veto'),error=ref(''),notice=ref('');
-const setup=ref({paths:[],port:3210}),logPath=ref(''),manual=ref(''),localId=ref(''),allow=ref(false),busy=ref(false);
+const busy=ref(false);
 let events;
-const labels={waiting:'等待比赛',reading:'正在读取名单',fetching:'正在查询历史数据',ready:'资料已就绪',error:'部分数据不可用'};
-const cards=computed(()=>Array.from({length:5},(_,i)=>state.value.cards[i]||{status:'empty',name:`等待对手 ${String(i+1).padStart(2,'0')}`}));
-const ready=computed(()=>state.value.cards.filter(c=>c.status==='ready').length);
-const fmt=(v,d=2)=>typeof v==='number'?v.toFixed(d):'—';
-const pct=v=>typeof v==='number'?`${Math.round(v*100)}%`:'—';
-const time=v=>v?new Date(v).toLocaleTimeString('zh-CN',{timeZone:'Asia/Singapore',hour12:false}):'—';
-const chart=c=>(c.trend||[]).map((v,i,a)=>typeof v==='number'?`${10+i*(220/Math.max(1,a.length-1))},${72-Math.min(2,Math.max(0,v))*30}`:null).filter(Boolean).join(' ');
-const statusText=c=>({ready:'历史资料',fetching:'排队查询',pending:'等待允许',hidden:'资料未公开',missing:'数据不足',error:'来源不可用',empty:'等待识别'})[c.status]||'等待';
-async function request(url,body){const r=await fetch(url,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json','X-Scout-Local':'1'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'本机助手请求失败');return d;}
-async function action(task){error.value='';notice.value='';busy.value=true;try{await task();}catch(e){error.value=e.message;}finally{busy.value=false;}}
-async function refreshSetup(){setup.value=await request('/api/setup');allow.value=!!state.value.online;}
-async function save(){await request('/api/settings',{online:allow.value,...(localId.value?{localId:localId.value}:{})});notice.value='设置仅在本次助手会话生效。';}
-async function watch(){await request('/api/watch',{path:logPath.value});notice.value='已监听新追加的日志。真实分队解析尚未验证，不会自动猜队伍。';}
-async function paste(){await request('/api/manual',{text:manual.value});notice.value='已提交五人名单。此为手动备用模式，不代表自动识别成功。';}
-onMounted(async()=>{try{state.value=await request('/api/state');allow.value=!!state.value.online;await refreshSetup();}catch{error.value='无法连接本机助手，请先运行 npm start。';}if(new URLSearchParams(location.search).has('snapshot')){connection.value=true;let n=0;const poll=async()=>{try{state.value=await request('/api/state');}catch{}const st=state.value.veto?.status;if(++n<60&&!(n>8&&['ready','partial'].includes(st)))setTimeout(poll,500);};setTimeout(poll,500);return;} // 截图模式：不开 SSE，便于无头浏览器结束渲染
- events=new EventSource('/api/events');events.onopen=()=>connection.value=true;events.onerror=()=>connection.value=false;events.onmessage=e=>{state.value=JSON.parse(e.data);};});
+async function request(url,body,opts={}){
+  const {signal,rawBody,contentType}=opts;
+  const r=await fetch(url,{method:(body||rawBody)?'POST':'GET',headers:{'X-Scout-Local':'1',...((body||rawBody)?{'Content-Type':contentType||'application/json'}:{})},body:rawBody||(body?JSON.stringify(body):undefined),signal});
+  let d={};try{d=await r.json();}catch{d={};}
+  if(!r.ok){const err=Error(d.error||'本机助手请求失败');err.status=r.status;err.retryAfter=Number(r.headers.get('Retry-After')||d.retryAfter)||0;throw err;}
+  return d;
+}
+async function action(task){error.value='';notice.value='';busy.value=true;try{await task();}catch(e){error.value=formatHttpError(e);}finally{busy.value=false;}}
+function go(t){tab.value=t;}
+onMounted(async()=>{try{state.value=await request('/api/state');}catch{error.value='无法连接本机助手，请先运行 npm start。';}if(new URLSearchParams(location.search).has('snapshot')){connection.value=true;let n=0;const poll=async()=>{try{state.value=await request('/api/state');}catch{}const st=state.value.veto?.status;if(++n<60&&!(n>8&&['ready','partial'].includes(st)))setTimeout(poll,500);};setTimeout(poll,500);return;}
+ events=new EventSource('/api/events');events.onopen=()=>connection.value=true;events.onerror=()=>connection.value=false;events.onmessage=e=>{try{state.value=JSON.parse(e.data);}catch{}};});
 onUnmounted(()=>events?.close());
 </script>
 <template>
   <div class="app-shell">
-    <header class="topbar"><a href="#" class="brand" @click.prevent="tab='veto'"><span class="brand-mark">V<span>•</span></span><b>FIVE<span class="brand-slash">/</span></b><small>OPPONENT SCOUT</small></a><nav aria-label="主导航"><button :class="{active:tab==='veto'}" @click="tab='veto'">选图助手</button><button :class="{active:tab==='dashboard'}" @click="tab='dashboard'">对局内卡片</button><button :class="{active:tab==='setup'}" @click="tab='setup';action(refreshSetup)">连接与设置<span v-if="!state.game.connectedAt" class="nav-dot"></span></button></nav><div class="local-pill"><i :class="{connected:connection}"></i>{{connection?'本机助手已连接':'助手未连接'}}<span>LOCAL ONLY</span></div></header>
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <header class="topbar">
+      <a href="#" class="brand" @click.prevent="tab='veto'"><span class="brand-mark">V<span>•</span></span><b>FIVE<span class="brand-slash">/</span></b><small>OPPONENT SCOUT</small></a>
+      <nav aria-label="主导航">
+        <button :class="{active:tab==='veto'}" :aria-current="tab==='veto'?'page':undefined" @click="tab='veto'">选图助手</button>
+        <button :class="{active:tab==='dashboard'}" :aria-current="tab==='dashboard'?'page':undefined" @click="tab='dashboard'">对局内卡片</button>
+        <button :class="{active:tab==='setup'}" :aria-current="tab==='setup'?'page':undefined" @click="tab='setup'">连接与设置<span v-if="!state.game?.connectedAt" class="nav-dot"></span></button>
+      </nav>
+      <div class="local-pill" :aria-live="'polite'"><i :class="{connected:connection}"></i><span class="pill-text">{{connection?'本机助手已连接':'助手未连接'}}</span><span>LOCAL ONLY</span></div>
+    </header>
     <div v-if="state.demo" class="demo-banner"><b>离线演示 / FIXTURE</b> 所有玩家与地图数据均为本地合成，非真实战绩。此模式不会调用生产 API。<span>npm start 切换真实模式</span></div>
-    <div v-else-if="tab!=='veto'" class="honesty-banner"><span class="warn-icon">!</span><b>自动识别适配待验证</b> 已具备日志监听与 GSI 本机身份识别；尚缺真实 Wmpvp 分队日志样本，不会凭十个 ID 猜测敌我。</div>
-    <div v-if="error" role="alert" class="error-banner">{{error}}</div><div v-if="notice" role="status" class="notice-banner">{{notice}}</div>
-    <VetoView v-if="tab==='veto'" :state="state" :request="request" :action="action" :busy="busy"/>
-    <main v-else-if="tab==='dashboard'">
-      <section class="hero"><div><div class="eyebrow"><span></span> PERSONAL INTELLIGENCE / CS2</div><h1>先了解对手，<em>再进入状态。</em></h1><p>五个人，一眼掌握。仅历史表现，不触碰对局边界。</p></div><div class="session-state"><span class="status-orbit" :class="state.status"></span><div><small>SESSION STATUS</small><b>{{labels[state.status]||'等待比赛'}}</b><span>{{state.mode==='manual'?'手动备用名单':state.demo?'离线演示名单':'自动名单 / 等待真实日志适配'}}</span></div></div></section>
-      <section class="match-bar"><div class="map-symbol">⌖</div><div><small>CURRENT SESSION</small><strong>{{state.game.map|| (state.demo?'荒漠迷城 / MIRAGE':'等待进入比赛')}}</strong></div><div class="match-meta"><span><i></i> {{state.demo?'本地合成测试':state.game.connectedAt?'GSI 已连接':'GSI 等待推送'}}</span><span>本机身份 {{state.localId?`…${state.localId.slice(-6)}`:'自动读取中'}}</span></div><div class="match-count"><b>{{String(state.cards.length).padStart(2,'0')}}</b><span>/ 05 已识别</span><small>{{ready}} 份历史资料可用</small></div></section>
-      <div class="section-title"><h2>对手档案 <span>OPPONENT PROFILES</span></h2><div><span class="mini-line"></span> 按名单排序 · 不作作弊判定</div></div>
-      <section class="cards-grid" aria-label="五名对手历史数据">
-        <article v-for="(c,i) in cards" :key="c.steamId||i" class="player-card" :class="[c.status,`card-${i}`]" :aria-label="`对手 ${i+1} ${c.name||''}`">
-          <div class="card-top"><span class="player-index">PLAYER / {{String(i+1).padStart(2,'0')}}</span><span class="card-state"><i></i>{{statusText(c)}}</span></div>
-          <div class="identity"><div class="avatar" :class="`avatar-${i}`"><img v-if="c.avatar" :src="c.avatar" alt="" referrerpolicy="no-referrer" @error="c.avatar=null"><span v-else>{{c.status==='empty'?'?':(c.name||'P').slice(0,1)}}</span><i></i></div><h3>{{c.name||'正在识别…'}}</h3><a v-if="c.steamId" :href="`https://steamcommunity.com/profiles/${c.steamId}`" target="_blank" rel="noopener noreferrer" class="steam-id">{{c.steamId}} ↗</a><span v-else class="steam-id">SteamID64 / 等待名单</span></div>
-          <div class="rank-row"><span>平台段位分</span><b>{{c.score??'未核验'}}<small v-if="c.score==null">—</small></b></div>
-          <template v-if="c.status==='ready'">
-            <div class="metrics"><div><span>K / D</span><b :class="{positive:c.kd>=1.1}">{{fmt(c.kd)}}</b></div><div><span>ADR</span><b>{{fmt(c.adr,1)}}</b></div><div><span>胜率</span><b>{{pct(c.winRate)}}</b></div><div><span>爆头率</span><b>{{pct(c.hs)}}</b></div></div>
-            <div class="trend-block"><div><span>近期 PW RATING</span><b>{{fmt(c.pwRating)}}<small> / {{c.matches??'—'}} 场</small></b></div><svg viewBox="0 0 240 90" role="img" :aria-label="`近期 PW Rating 趋势，${c.trend?.length||0} 个点，旧到新`"><defs><linearGradient :id="`fill-${i}`" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--accent)" stop-opacity=".18"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs><path d="M0 24H240 M0 52H240 M0 80H240" stroke="#263039" stroke-dasharray="3 5" fill="none"/><polygon v-if="c.trend?.length" :points="`10,90 ${chart(c)} 230,90`" :fill="`url(#fill-${i})`"/><polyline :points="chart(c)" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg><div class="trend-axis"><span>较早</span><span>最近 {{c.trend?.length||0}} 场 →</span></div></div>
-            <div class="map-list"><div class="small-label">常用地图 <span>WIN RATE</span></div><div v-for="(m,j) in c.maps" :key="j" class="map-row"><span class="map-tile">{{j===0?'M':'D'}}</span><span>{{m.name}}<small>{{m.matches??'—'}} 场</small></span><b>{{pct(m.winRate)}}</b></div><p v-if="!c.maps?.length" class="muted">暂无地图数据</p></div>
-          </template>
-          <div v-else class="unavailable"><div class="unavailable-icon">{{c.status==='hidden'?'⌑':c.status==='error'?'!':c.status==='fetching'?'◌':'＋'}}</div><b>{{statusText(c)}}</b><p>{{c.message||(c.status==='empty'?'进入比赛后等待可信分队名单。无法确认敌我时不展示猜测结果。':c.status==='fetching'?'单并发查询中，稍等片刻。':'允许查询后逐张补齐历史数据。')}}</p><span>缺失信息 ≠ 0</span></div>
-          <footer class="card-source"><span>{{state.demo?'本地合成演示数据':'完美电竞内部统计 · 非开放 API'}}</span><small>{{c.fetchedAt?`${time(c.fetchedAt)} SGT · ${c.cached?'缓存':'本次获取'}`:'尚未获取'}}<span v-if="c.status==='ready'"> · 默认统计范围未定义</span></small></footer>
-        </article>
-      </section>
-      <section class="bottom-panels"><div class="pipeline"><div class="panel-kicker">OBSERVATION PIPELINE</div><h3>看见信息，不越过边界。</h3><div class="pipeline-steps"><span :class="{done:state.log.status==='watching'}"><i>01</i>本地日志</span><b>→</b><span :class="{done:!!state.localId}"><i>02</i>身份与分队</span><b>→</b><span :class="{done:ready>0}"><i>03</i>历史资料</span></div><p>{{state.message}}</p><button class="text-button" @click="tab='setup'">配置本机连接 ↗</button></div><form class="paste-panel" @submit.prevent="action(paste)"><div class="panel-kicker">MANUAL FALLBACK / 备用入口</div><label for="paste">暂未发现日志？先粘贴五个 SteamID。</label><textarea id="paste" v-model="manual" placeholder="7656119… 或 https://steamcommunity.com/profiles/…&#10;支持空格、逗号、换行分隔；仅数字主页链接" rows="2" :disabled="state.demo"></textarea><div><small>手动名单不算自动识别成功</small><button class="primary-button" :disabled="busy||state.demo" type="submit">查询五人 <span>↗</span></button></div></form></section>
-    </main>
-    <main v-else class="setup-page"><section class="hero"><div><div class="eyebrow"><span></span> CONNECTION / LOCAL BRIDGE</div><h1>连接你的<em>第二屏。</em></h1><p>只读普通本机日志，不访问登录会话，不注入游戏。</p></div><span class="setup-version">LOCAL HELPER<br><b>v0.4.1 / 截图选图</b></span></section>
-      <div class="setup-grid"><section class="setup-card"><span class="panel-kicker">01 / 数据访问</span><h2>先选择查询边界</h2><p>匿名可访问的完美电竞内部接口，不是官方开放 API，可能变化或停止。只向固定统计地址发送对手 SteamID 与赛季参数，不上传日志。</p><label class="checkbox-row"><input type="checkbox" v-model="allow" :disabled="state.demo">允许本次会话查询历史数据（有缓存、低频率）</label><label class="field-label">本机 SteamID（可选，GSI 会自动识别）<input v-model="localId" placeholder="无需先填写；等待 provider.steamid" autocomplete="off"></label><button class="primary-button" :disabled="busy||state.demo" @click="action(save)">保存本次会话设置</button></section>
-      <section class="setup-card"><span class="panel-kicker">02 / GSI 本机身份</span><h2>让 CS2 认出你</h2><p>下载配置，手动放入 CS2 的 <code>game\csgo\cfg\</code>，再启动游戏。配置只订阅本机身份与比赛阶段，不订阅敌方位置/状态。</p><div class="port-line"><span>本机 GSI 端口</span><b>{{setup.port}}</b><small>127.0.0.1 / 仅回环地址</small></div><a class="primary-button" href="/api/gsi-config" download>下载 gamestate_integration_scout.cfg ↓</a><p class="help-note">如需改端口：设置 SCOUT_PORT 后重启，再重新下载配置。每次重启都会更换本机配对码。正常参赛时 allplayers 不保证包含十人，GSI 不能单独识别五名对手。</p></section>
-      <section class="setup-card wide"><span class="panel-kicker">03 / 日志监听</span><h2>连接普通日志，不猜测队伍</h2><div class="setup-warning">当前状态：{{setup.guide||'真实分队解析尚未验证'}}。公开 README 未提供准确的 Wmpvp 十人分队日志行，必须先取得脱敏样本适配。监听成功 ≠ 自动识别成功。</div><label class="field-label">明确的 .log 文件路径<input v-model="logPath" placeholder="C:\…\game\csgo\console.log 或已确认的普通 Wmpvp 日志"></label><div class="button-row"><button class="primary-button" :disabled="busy" @click="action(watch)">开始只读监听</button><button class="secondary-button" :disabled="busy" @click="action(async()=>{await request('/api/watch',{stop:true})})">停止</button><button class="text-button" :disabled="busy" @click="action(refreshSetup)">重新检测候选路径 ↻</button></div><ul class="path-list"><li v-for="p in setup.paths" :key="p.path"><button @click="logPath=p.path">{{p.path}}</button><small>{{p.kind}} / {{p.confidence}}</small></li><li v-if="!setup.paths.length">未找到候选文件（当前助手环境：{{setup.platform}}）。可手动指定；不会递归扫描用户文件。</li></ul><div class="log-diagnostics"><span>监听：<b>{{state.log.status||'idle'}}</b></span><span>新增行：<b>{{state.log.lines||0}}</b></span><span>仅有ID的线索：<b>{{state.log.idsOnly||0}}</b>（不用于猜分队）</span></div><p>{{state.log.message}}</p></section>
-      <section class="setup-card wide guide"><span class="panel-kicker">QUICK START / Windows</span><h2>安装与安全边界</h2><ol><li>安装 Node.js 22.18+ 或24.12+，在项目目录运行 <code>npm ci</code>、<code>npm run build</code>、<code>npm start</code>。</li><li>打开 <code>http://127.0.0.1:3210</code>，下载 GSI 配置到 <code>…\Counter-Strike Global Offensive\game\csgo\cfg\</code>。重启游戏。</li><li>如需 CS2 正常控制台日志，在 Steam 启动选项添加 <code>-condebug</code>。不模拟输入，不自动执行 status。</li><li>仅选择明确的普通日志文件。Wmpvp 候选位置 <code>%APPDATA%\Wmpvp\logs</code> 尚待核实，不能误把 demo 文件夹当实时日志。</li><li>适配需要：同一场的十人 SteamID、稳定队伍字段、matchId、时间戳，以及换边前后样本。仅分享最少脱敏行，删除所有 token、Cookie、手机号和验证码，绝不发完整日志。</li></ol><p>没有内存读取、注入、Hook、抓包、签名订阅或反作弊规避。不能保证 PAC 对任何本机辅助软件的兼容或许可；使用前确认平台规则。</p></section></div>
-    </main>
+    <div v-else-if="tab!=='veto'" class="honesty-banner"><span class="warn-icon" aria-hidden="true">!</span><b>自动识别适配待验证</b> 已具备日志监听与 GSI 本机身份识别；尚缺真实 Wmpvp 分队日志样本，不会凭十个 ID 猜测敌我。</div>
+    <div v-if="error" role="alert" class="error-banner">{{error}}</div>
+    <div v-if="notice" role="status" class="notice-banner">{{notice}}</div>
+    <div id="main-content">
+      <VetoView v-if="tab==='veto'" :state="state" :request="request" :action="action" :busy="busy"/>
+      <DashboardView v-else-if="tab==='dashboard'" :state="state" :request="request" :action="action" :busy="busy" @navigate="go" @notice="notice=$event"/>
+      <SetupView v-else :state="state" :request="request" :action="action" :busy="busy" @notice="notice=$event"/>
+    </div>
     <footer class="page-footer"><span>FIVE / PERSONAL MATCH COMPANION</span><span>历史数据参考 · 非完美世界 / Valve 官方产品</span><span>LOCAL FIRST <i></i> NO INJECTION</span></footer>
   </div>
 </template>

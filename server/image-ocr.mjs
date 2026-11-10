@@ -14,12 +14,28 @@ const CACHE_TTL=600000;
 const ocrCache=new Map();
 export function clearOcrCache(){ocrCache.clear();}
 
+/** opencv-js / Emscripten 会注册 unhandledRejection → abort()，把业务错误（如损坏图片）变成进程退出并在 stderr 倾倒数 MB 源码。 */
+export function disarmEmscriptenProcessHooks(){
+  for(const ev of ['unhandledRejection','uncaughtException']){
+    for(const fn of process.listeners(ev)){
+      let src='';try{src=Function.prototype.toString.call(fn);}catch{continue;}
+      if(fn.name==='abort'||src.includes('ExitStatus')||src.includes('process["exit"]')||src.includes('process.exit')){
+        process.removeListener(ev,fn);
+      }
+    }
+  }
+}
+
 export async function getEngine(){
   if(!enginePromise){
     const threads=Math.max(1,Math.min(4,typeof os.availableParallelism==='function'?os.availableParallelism():os.cpus().length));
-    enginePromise=import('@gutenye/ocr-node').then(m=>m.default.create({
-      onnxOptions:{executionProviders:['cpu'],intraOpNumThreads:threads,interOpNumThreads:1,graphOptimizationLevel:'all'},
-    })).catch(e=>{enginePromise=null;throw Object.assign(Error('OCR 引擎加载失败：'+String(e?.message||e).slice(0,160)),{statusCode:500});});
+    enginePromise=import('@gutenye/ocr-node').then(async m=>{
+      const engine=await m.default.create({
+        onnxOptions:{executionProviders:['cpu'],intraOpNumThreads:threads,interOpNumThreads:1,graphOptimizationLevel:'all'},
+      });
+      disarmEmscriptenProcessHooks();
+      return engine;
+    }).catch(e=>{enginePromise=null;throw Object.assign(Error('OCR 引擎加载失败：'+String(e?.message||e).slice(0,160)),{statusCode:500});});
   }
   return enginePromise;
 }
@@ -103,7 +119,8 @@ function mergeRows(variants,column){
   return rows;
 }
 
-function fingerprint(buf){return CACHE_VER+':'+buf.length+':'+createHash('sha256').update(buf).digest('hex');}
+export function fingerprint(buf){return CACHE_VER+':'+buf.length+':'+createHash('sha256').update(buf).digest('hex');}
+const yieldLoop=()=>new Promise(r=>setImmediate(r));
 
 /**
  * 识别一张截图里的昵称。返回 {names, columns, warning, width, height, ms, cached}
@@ -120,6 +137,7 @@ export async function recognizeNames(buf,{cache=true}={}){
   // 小图（如 210×557 面板）最多放到 3 倍；大图才缩小，最长边约 1800px，避免 4K 原分辨率跑 OCR。
   const layoutScale=Math.min(3,Math.max(0.5,1800/Math.max(W,H)));
   const pass1=toBoxes(await detect(engine,img,layoutScale,{width:W,height:H}),layoutScale);
+  await yieldLoop();
   const columns=findColumns(pass1,W);
   let boxes=[];
   if(columns.length){
@@ -128,7 +146,7 @@ export async function recognizeNames(buf,{cache=true}={}){
       const cropW=Math.min(cw,Math.max(1,W-left));
       const crop=img.clone().extract({left,top:0,width:cropW,height:H});
       const variants=[];
-      for(const s of [2,3])variants.push(toBoxes(await detect(engine,crop,s,{width:cropW,height:H}),s,left,0));
+      for(const s of [2,3]){variants.push(toBoxes(await detect(engine,crop,s,{width:cropW,height:H}),s,left,0));await yieldLoop();}
       boxes.push(...mergeRows(variants,ci));
     }
   }else boxes=pass1;

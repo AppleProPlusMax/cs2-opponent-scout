@@ -9,6 +9,16 @@ import {normalizeSearch,rankCandidates,summarize,coreName} from '../server/searc
 import samples from '../fixtures/search-samples.json' with {type:'json'};
 const SAMPLE=fs.readFileSync(new URL('../fixtures/user-opponent-panel.png',import.meta.url));
 const EXPECTED=['用户2764643','◢◤Avicii◥◣','我的大巴好基','小火龙YEYA','完美霸霸'];
+function spawnDemo(t,port){
+ const child=spawn(process.execPath,['server/index.mjs','--demo'],{env:{...process.env,SCOUT_PORT:String(port)},stdio:['ignore','pipe','pipe']});
+ child.stderr.on('data',()=>{});
+ t.after(()=>{try{child.kill('SIGKILL');}catch{}});
+ return new Promise((res,rej)=>{
+  const tm=setTimeout(()=>rej(Error('server listen timeout :'+port)),8000);
+  child.stdout.on('data',d=>{if(String(d).includes('http://')){clearTimeout(tm);res(child);}});
+  child.on('exit',(c,s)=>{clearTimeout(tm);rej(Error('server exited '+c+'/'+s));});
+ });
+}
 test('OCR integration on the real panel sample: 5 names, order kept, decorated name tolerated',{timeout:60000},async()=>{
  clearOcrCache();
  const r=await recognizeNames(SAMPLE);
@@ -51,14 +61,16 @@ test('decorated OCR name with many same-name accounts is excluded, never guessed
  assert.equal(plain.status,'excluded');assert.match(plain.reason,/同名账号过多/);
 });
 test('HTTP: /api/veto/image OCRs in memory; rejects wrong type; names flow resolves in demo',{timeout:90000},async t=>{
- const child=spawn(process.execPath,['server/index.mjs','--demo'],{env:{...process.env,SCOUT_PORT:'33230'},stdio:['ignore','pipe','pipe']});t.after(()=>child.kill('SIGTERM'));
- await new Promise((res,rej)=>{const tm=setTimeout(()=>rej(Error('timeout')),8000);child.stdout.on('data',d=>{if(String(d).includes('http://')){clearTimeout(tm);res();}});});
+ await spawnDemo(t,33230);
  const url='http://127.0.0.1:33230';
  const r=await fetch(url+'/api/veto/image',{method:'POST',headers:{'Content-Type':'image/png','X-Scout-Local':'1'},body:SAMPLE});assert.equal(r.status,200);
  const d=await r.json();assert.equal(d.names.length,5);assert.equal(d.names[0].name,'用户2764643');
  assert.equal((await fetch(url+'/api/veto/image',{method:'POST',headers:{'Content-Type':'text/plain','X-Scout-Local':'1'},body:'x'})).status,415);
  assert.equal((await fetch(url+'/api/veto/image',{method:'POST',headers:{'Content-Type':'image/png','X-Scout-Local':'1'},body:Buffer.from('fake')})).status,415);
+ // 损坏图的 415 不得让服务进程退出（opencv abort / 未处理拒绝）
+ assert.equal((await fetch(url+'/api/state')).status,200);
  assert.equal((await fetch(url+'/api/veto/image',{method:'POST',headers:{'Content-Type':'image/png'},body:SAMPLE})).status,403);
+ assert.equal((await fetch(url+'/api/state')).status,200);
  const n=await fetch(url+'/api/veto/names',{method:'POST',headers:{'Content-Type':'application/json','X-Scout-Local':'1'},body:JSON.stringify({opponents:['Aster','不存在的人',{name:'M1RAGE',decorated:false}]})});assert.equal(n.status,200);
  let s;for(let i=0;i<50;i++){s=await (await fetch(url+'/api/state')).json();if(['ready','partial'].includes(s.veto.status)&&s.veto.resolution.length===3)break;await new Promise(r=>setTimeout(r,100));}
  assert.deepEqual(s.veto.resolution.map(x=>x.status),['confirmed','excluded','confirmed']);assert.equal(s.veto.matrix.oppTotal,2);
@@ -75,4 +87,17 @@ test('columnWarning flags two-team screenshots; extractNames treats missing conf
  assert.equal(columnWarning(1),null);assert.match(columnWarning(2),/2 列/);
  const n=extractNames([{text:'某某玩家',conf:undefined,cx:145,cy:40,x0:120,x1:170,y0:30,y1:50,w:50,h:20}],{width:210});
  assert.equal(n[0].low,true);assert.equal(n[0].confidence,0);
+});
+
+test('HTTP: Cache-Control on OCR hit, Retry-After on burst analysis, same image is queued not 429',{timeout:90000},async t=>{
+ await spawnDemo(t,33231);
+ const url='http://127.0.0.1:33231',h={'Content-Type':'image/png','X-Scout-Local':'1'};
+ const a=await fetch(url+'/api/veto/image',{method:'POST',headers:h,body:SAMPLE});assert.equal(a.status,200);
+ const b=await fetch(url+'/api/veto/image',{method:'POST',headers:h,body:SAMPLE});assert.equal(b.status,200);
+ assert.equal((await b.json()).cached,true);assert.match(b.headers.get('cache-control')||'',/max-age/);assert.equal(b.headers.get('x-ocr-cache'),'HIT');
+ const names={method:'POST',headers:{'Content-Type':'application/json','X-Scout-Local':'1'},body:JSON.stringify({opponents:['Aster']})};
+ assert.equal((await fetch(url+'/api/veto/names',names)).status,200);
+ const burst=await fetch(url+'/api/veto/names',names);assert.equal(burst.status,429);
+ assert.ok(Number(burst.headers.get('retry-after'))>=1);
+ const body=await burst.json();assert.ok(body.retryAfter>=1);assert.match(body.error,/每5秒/);
 });

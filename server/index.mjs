@@ -15,6 +15,9 @@ import {ScoutState} from './state.mjs';
 import {LogTail,detectPaths} from './watcher.mjs';
 import {parseOfficialLine,parseFixtureLine,parseIds,isSteamId} from './parser.mjs';
 import {makeRoster,demoIds,fixtureStats,fixtureSearch} from '../fixtures/demo.mjs';
+import {createOcrQueue} from './ocr-queue.mjs';
+import {maybeGzip} from './compress.mjs';
+const retryAfter=(reply,ms,error)=>{const sec=Math.max(1,Math.ceil(ms/1000));return reply.code(429).header('Retry-After',String(sec)).send({error,retryAfter:sec});};
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const demo=process.argv.includes('--demo');
 const port=Number(process.env.SCOUT_PORT||3210);
@@ -47,7 +50,8 @@ app.addHook('onRequest',async(req,reply)=>{
 });
 app.addHook('onSend',async(req,reply,payload)=>{
  reply.header('X-Content-Type-Options','nosniff');reply.header('Referrer-Policy','no-referrer');
- reply.header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.wmpvp.com https://*.steamstatic.com https://steamcdn-a.akamaihd.net; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");return payload;
+ reply.header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.wmpvp.com https://*.steamstatic.com https://steamcdn-a.akamaihd.net; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+ return maybeGzip(req,reply,payload);
 });
 app.setErrorHandler((error,req,reply)=>{const code=Number(error.statusCode)||400;const msg=code===500?'本地处理失败':String(error.message||'请求无效').slice(0,180);return reply.code(code).send({error:msg});});
 app.get('/api/state',async()=>full());
@@ -61,7 +65,7 @@ app.get('/api/setup',async()=>({port,paths:await detectPaths(),parserVerified:fa
 app.get('/api/gsi-config',async(req,reply)=>reply.header('Content-Disposition','attachment; filename="gamestate_integration_scout.cfg"').type('text/plain').send(`"Scout Local GSI"\n{\n "uri" "http://127.0.0.1:${port}/gsi"\n "timeout" "5.0"\n "buffer" "0.2"\n "throttle" "1.0"\n "heartbeat" "15.0"\n "auth" { "token" "${secret}" }\n "data" { "provider" "1" "map" "1" "round" "1" "player_id" "1" }\n}\n`));
 let lastSettings=0;
 app.post('/api/settings',async(req,reply)=>{
- if(Date.now()-lastSettings<1000)return reply.code(429).send({error:'操作太快'});lastSettings=Date.now();
+ if(Date.now()-lastSettings<1000)return retryAfter(reply,1000-(Date.now()-lastSettings),'操作太快');lastSettings=Date.now();
  const b=req.body||{};
  if(typeof b.online==='boolean'&&!demo){state.online=b.online;state.client.allowed=b.online;searchClient.allowed=b.online;if(!b.online)veto.clear(false);state.version++;state.activeKey=null;if(!b.online)state.clear('已停止新查询；正在进行的单次请求不会重试。');else if(state.roster)state.resolveRoster();}
  if(b.localId){if(!isSteamId(b.localId))throw Error('本机 SteamID 格式无效');state.setLocal(b.localId);}
@@ -71,7 +75,7 @@ let lastQuery=0;
 app.post('/api/manual',async(req,reply)=>{
  if(demo)return reply.code(400).send({error:'演示模式禁止真实查询，请使用 npm start'});
  if(!state.online)return reply.code(400).send({error:'请先在连接设置中允许本次会话查询'});
- if(Date.now()-lastQuery<15000)return reply.code(429).send({error:'每15秒最多提交一次名单，避免滥用上游'});
+ if(Date.now()-lastQuery<15000)return retryAfter(reply,15000-(Date.now()-lastQuery),'每15秒最多提交一次名单，避免滥用上游');
  const ids=parseIds(String(req.body?.text||''));lastQuery=Date.now();state.manual(ids);return {ok:true};
 });
 app.post('/api/watch',async(req)=>{
@@ -79,18 +83,33 @@ app.post('/api/watch',async(req)=>{
  await watcher.start(req.body?.path);state.mode='auto';state.activeKey=null;state.clear('监听已开启；等待已验证的分队格式。目前需要真实样本适配。');return {ok:true};
 });
 app.addContentTypeParser(/^image\/(png|jpeg|webp|bmp|gif)$/,{parseAs:'buffer',bodyLimit:MAX_BYTES},(req,body,done)=>done(null,body));
-let ocrBusy=false;
-if(demo||process.env.SCOUT_PROOF==='1'){const {readFile}=await import('node:fs/promises');app.get('/api/demo/sample-image',async(req,reply)=>reply.type('image/png').send(await readFile(path.join(root,'fixtures','user-opponent-panel.png'))));}
-// 截图识别：图片只在内存中处理，不保存；OCR 在本机运行，不访问网络。
+const ocrMod=()=>import('./image-ocr.mjs');
+let _ocr=null;
+const getOcr=async()=>_ocr||(_ocr=await ocrMod());
+const imageQueue=createOcrQueue({
+  fingerprint:buf=>{if(!_ocr)throw Object.assign(Error('OCR 正在启动'),{statusCode:503});return _ocr.fingerprint(buf);},
+  run:buf=>_ocr.recognizeNames(buf),
+  maxPending:2,
+});
+if(demo||process.env.SCOUT_PROOF==='1'){const {readFile}=await import('node:fs/promises');app.get('/api/demo/sample-image',async(req,reply)=>reply.header('Cache-Control','private, max-age=3600').type('image/png').send(await readFile(path.join(root,'fixtures','user-opponent-panel.png'))));}
+// 截图识别：图片只在内存中处理，不保存；OCR 在本机运行，不访问网络。同图去重，不同图排队。
 app.post('/api/veto/image',{bodyLimit:MAX_BYTES},async(req,reply)=>{
  if(!Buffer.isBuffer(req.body))return reply.code(415).send({error:'请上传 PNG / JPEG / WebP / BMP 截图'});
- if(ocrBusy)return reply.code(429).send({error:'正在识别上一张图片'});
- ocrBusy=true;try{const {recognizeNames}=await import('./image-ocr.mjs');return await recognizeNames(req.body);}finally{ocrBusy=false;}
+ await getOcr();
+ try{
+  const r=await imageQueue.enqueue(req.body);
+  reply.header('Cache-Control',r.cached?'private, max-age=60':'no-store');
+  if(r.cached)reply.header('X-OCR-Cache','HIT');
+  return r;
+ }catch(e){
+  if(e.statusCode===429)return retryAfter(reply,2000,e.message);
+  throw e;
+ }
 });
 let lastNames=0;
 app.post('/api/veto/names',async(req,reply)=>{
  if(!demo&&!state.online)return reply.code(400).send({error:'请先勾选“允许本次会话查询”'});
- if(Date.now()-lastNames<5000)return reply.code(429).send({error:'每5秒最多提交一次分析'});
+ if(Date.now()-lastNames<5000)return retryAfter(reply,5000-(Date.now()-lastNames),'每5秒最多提交一次分析');
  const take=(l,label)=>{if(l==null)return [];if(!Array.isArray(l)||l.length>5)throw Error(label+'最多 5 个名字');return l.map(x=>typeof x==='string'?{name:x.slice(0,64),decorated:false}:{name:String(x?.name??'').slice(0,64),decorated:!!x?.decorated}).filter(x=>x.name.trim());};
  const opponents=take(req.body?.opponents,'对手'),mine=take(req.body?.mine,'我方');
  if(!opponents.length)return reply.code(400).send({error:'至少需要 1 个对手昵称'});
@@ -100,18 +119,18 @@ let lastVeto=0;
 app.post('/api/veto',async(req,reply)=>{
  if(req.body?.clear){veto.clear();return {ok:true};}
  if(!demo&&!state.online)return reply.code(400).send({error:'请先勾选“允许本次会话查询”'});
- if(Date.now()-lastVeto<5000)return reply.code(429).send({error:'每5秒最多提交一次分析'});
+ if(Date.now()-lastVeto<5000)return retryAfter(reply,5000-(Date.now()-lastVeto),'每5秒最多提交一次分析');
  const body=parseVetoBody(req.body);lastVeto=Date.now();veto.start(body);return {ok:true};
 });
 let searchBusy=0;
 app.post('/api/search',async(req,reply)=>{
  if(!demo&&!state.online)return reply.code(400).send({error:'请先勾选“允许本次会话查询”'});
- if(searchBusy>=3)return reply.code(429).send({error:'搜索排队过多，请稍后'});
+ if(searchBusy>=3)return retryAfter(reply,2000,'搜索排队过多，请稍后');
  searchBusy++;try{return await searchClient.search(req.body?.keyword,{page:req.body?.page});}finally{searchBusy--;}
 });
 let lastOcr=0;
 app.post('/api/ocr/run',async(req,reply)=>{
- if(Date.now()-lastOcr<3000)return reply.code(429).send({error:'OCR 每3秒最多一次'});lastOcr=Date.now();
+ if(Date.now()-lastOcr<3000)return retryAfter(reply,3000-(Date.now()-lastOcr),'OCR 每3秒最多一次');lastOcr=Date.now();
  const r=await runWindowsOcr({titlePattern:typeof req.body?.titlePattern==='string'&&req.body.titlePattern?req.body.titlePattern:'完美'});
  ocrResult={at:new Date().toISOString(),candidates:r.candidates,lineCount:r.lines?.length||0};send();return ocrResult;
 });
@@ -142,7 +161,7 @@ const heartbeat=setInterval(()=>{
  if(state.mode==='auto'&&state.roster&&Date.now()-state.roster.timestamp>15*60000){state.activeKey=null;state.clear('名单15分钟未更新，已过期；不继续展示旧对手。');}
  if(state.game.connectedAt&&Date.now()-Date.parse(state.game.connectedAt)>90000){state.game={};if(state.mode==='auto'){state.activeKey=null;state.clear('GSI 超过90秒没有心跳；当前名单已清除。');}}
 },15000);heartbeat.unref();
-if(existsSync(path.join(root,'dist')))await app.register(fastifyStatic,{root:path.join(root,'dist')});
+if(existsSync(path.join(root,'dist')))await app.register(fastifyStatic,{root:path.join(root,'dist'),setHeaders(res,filePath){const v=/[/\\]assets[/\\]/.test(String(filePath))?'public, max-age=31536000, immutable':'no-cache';if(typeof res.setHeader==='function')res.setHeader('Cache-Control',v);else if(typeof res.header==='function')res.header('Cache-Control',v);}});
 else app.get('/',async(req,reply)=>reply.type('text/plain').send('先运行 npm run build，或开发模式打开 http://127.0.0.1:5173'));
 await app.listen({host:'127.0.0.1',port});
 console.log(`FIVE 本机助手 http://127.0.0.1:${port} | ${demo?'离线演示，无上游请求':'真实日志适配待验证；查询默认关闭'}\n仅监听 localhost；不读取会话、不注入游戏。`);

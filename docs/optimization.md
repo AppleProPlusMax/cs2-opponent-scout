@@ -55,3 +55,48 @@
 - `npm run build` 通过。
 - `fixtures/user-opponent-panel.png`：5 个名字，顺序正确，装饰昵称 Avicii 标为低置信度。
 - `node scripts/veto-cli.mjs --image fixtures/user-opponent-panel.png` 可用。
+
+---
+
+# v0.4.2 性能与体积
+
+测量环境：同一台 Linux x64 盒子，Node.js 24，2026-11-10。对照列是 v0.4.1 在本机的结果（见上文）。
+
+## 前端首屏
+
+默认打开的是选图助手（`VetoView` 同步打包）。设置页与仪表盘改为 `defineAsyncComponent` 懒加载，不占首屏。
+
+| 项目 | v0.4.1 | v0.4.2 |
+|---|---|---|
+| `dist` 总量 | 133 KB（132,891 B） | 145 KB（148,743 B；CSS 略增，多了两个异步块） |
+| 首屏 JS（Vue + 应用，不含懒加载块） | 107.8 KB（69.4 + 38.4） | **104.0 KB**（71.45 + 32.56） |
+| 应用入口 `index-*.js` | 38.4 KB（gzip 未单列） | **32.56 KB（gzip 12.92 KB）** |
+| 首屏 CSS | 24.6 KB | 28.93 KB（gzip 7.33 KB） |
+| 懒加载：`SetupView` / `DashboardView` | 打进首屏 | **6.46 KB / 8.86 KB**（gzip 3.46 / 4.32），进入对应页才下载 |
+| 首屏传输（HTML + CSS + 首屏 JS，gzip） | — | **约 48.8 KB**（0.33 + 7.33 + 12.92 + 28.20） |
+| 截图预览 | 原图 Object URL | 最长边约 720 px 的 WebP 预览，原图只用于上传 |
+
+其它：识别/分析请求可取消（`AbortController`）；重复点击分析有锁；`?snapshot` 演示态不再打 SSE。
+
+## 后端 / HTTP
+
+| 项目 | v0.4.1 | v0.4.2 |
+|---|---|---|
+| `GET /api/state`（演示，约 27,383 B JSON） | 无压缩 | **gzip 4,736 B**（约原体积的 17%） |
+| 静态 `/assets/*` | 默认短缓存 | **`Cache-Control: public, max-age=31536000, immutable`** |
+| `GET /`（`index.html`） | 默认 | **`no-cache`**，避免哈希文件名更新后仍吃到旧 HTML |
+| 同图再次 `POST /api/veto/image` | 走内存缓存，响应 `no-store` | 缓存命中：**`private, max-age=60`** + `X-OCR-Cache: HIT`，服务端约 **1 ms**，端到端约 **5 ms**（首张本机 1,410 ms） |
+| 并发同一张图 | 后一张可能直接 429（`ocrBusy`） | **in-flight 去重**，共用同一次识别；不同图排队（最多 2 个等待） |
+| 限流 429 | 仅 JSON 错误信息 | 增加 **`Retry-After`** 与 `retryAfter` 字段 |
+| 事件循环 | OCR 多趟连续跑完 | 布局检测与每列 2x/3x 之间 **`setImmediate`** 让出 |
+
+## CLI
+
+`node scripts/veto-cli.mjs --image fixtures/user-opponent-panel.png`：仍读出 5 个名字（用户2764643、Avicii、我的大巴好基、小火龙YEYA、完美霸霸），识别本身 **1,475 ms**（含引擎；与 0.4.1 约 1.4 s 同一量级）。报告阶段仍受查询门闩（≥1 s 间隔）约束，这是有意的。
+
+## 回归
+
+- `npm test`：62 项全部通过（0.4.1 为 54 项；新增队列去重/溢出/失败不泄漏、gzip、UI 工具、HTTP 缓存与 Retry-After、损坏图不杀进程等）。
+- `npm run build` 通过。
+- 样本图 OCR 5/5，顺序正确。
+- 前后界面对比：`proof/ui-v0.4.2-desktop.png`（1280 宽）、`proof/ui-v0.4.2-mobile.png`（390 宽，2x 设备像素）。

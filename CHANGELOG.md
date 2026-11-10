@@ -1,5 +1,32 @@
 # 更新日志
 
+## 0.4.2 — 2026-11-10
+
+### 界面
+
+- 深色电竞风重排：更突出的上传/粘贴/拖拽区；昵称标签可编辑，置信度与已选/排除/需确认状态一眼可辨，并附图例。
+- 地图矩阵卡片在窄屏下替代宽表；BAN / PICK 用高对比颜色与图例。
+- 加载/空/错误状态、跳过链接、焦点环与 aria；预览区高度预留，减少布局抖动。
+- 响应式：手机 390 与桌面 1280 的前后对比见 `proof/ui-v0.4.2-desktop.png`、`proof/ui-v0.4.2-mobile.png`。
+
+### 性能
+
+- 前端：选图页为默认首屏，设置/仪表盘改为异步分块；截图预览最长边约 720px 降采样。应用 JS 38.4 KB → 32.6 KB（gzip 仍约 12.9 KB），设置与仪表盘各约 6.5 / 8.9 KB 按需加载。
+- 后端：同图 OCR 去重队列（满员才 429）、响应 gzip（`/api/state` 27.4 KB → 4.7 KB）、静态 `/assets/` 一年缓存、识别结果短期私有缓存、OCR 各趟之间 `setImmediate` 让出事件循环。
+- 损坏图片不再让进程退出（见修复）。
+
+### 修复
+
+- `@fastify/static` 的 `setHeaders` 在 Fastify 5 上没有 `res.setHeader`，导致 `GET /` 返回 400。改为同时兼容 `setHeader` / `header`。
+- OCR 队列 `job.finally(...)` 在任务失败时会留下未处理的 Promise 拒绝；`opencv-js` 把 `unhandledRejection` 接到 `abort()`，进程直接退出并在 stderr 倾倒数 MB 源码。现已消化该拒绝，并在引擎加载后卸掉这些钩子。损坏图的 415 之后服务仍可响应。
+- 粘贴非图片、在输入框内粘贴、重复提交、取消请求、429 / 熔断的提示与 `Retry-After`。
+- 限流响应带 `Retry-After` 与 `retryAfter` 字段，前端可读出“N 秒后再试”。
+
+### 测试与回归
+
+- `npm test` 62 项全部通过；`npm run build` 通过。
+- `fixtures/user-opponent-panel.png` 仍读出 5 个名字（CLI 识别约 1.5 s）。
+
 ## 0.4.1 — 2026-11-10
 
 ### 修复
