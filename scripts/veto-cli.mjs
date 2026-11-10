@@ -8,10 +8,12 @@ import {resolveAll} from '../server/resolve.mjs';
 import {buildReport,renderMarkdown} from '../server/report.mjs';
 const CACHE_FILE='/tmp/veto-cache.json',TTL=600000;
 export function parseCli(argv){
-  const opp=[],mine=[];let target=opp,json=false,cache=true;
-  for(const a of argv){if(a==='--mine'){target=mine;continue;}if(a==='--opp'){target=opp;continue;}if(a==='--json'){json=true;continue;}if(a==='--no-cache'){cache=false;continue;}if(a==='-h'||a==='--help')return {help:true};target.push(a);}
+  const opp=[],mine=[],images=[],mineImages=[];let target=opp,json=false,cache=true;
+  for(let i=0;i<argv.length;i++){const a=argv[i];
+    if(a==='--image'||a==='--mine-image'){const f=argv[++i];if(!f)throw Error(a+' 需要图片路径');(a==='--image'?images:mineImages).push(f);continue;}
+    if(a==='--mine'){target=mine;continue;}if(a==='--opp'){target=opp;continue;}if(a==='--json'){json=true;continue;}if(a==='--no-cache'){cache=false;continue;}if(a==='-h'||a==='--help')return {help:true};target.push(a);}
   if(opp.length>5||mine.length>5)throw Error('每队最多 5 人');
-  return {opp,mine,json,cache};
+  return {opp,mine,images,mineImages,json,cache};
 }
 /** 跨次运行的磁盘缓存（10 分钟）与熔断状态：只缓存成功响应，不缓存错误。 */
 function diskFetcher(enabled,gate){
@@ -31,13 +33,28 @@ function diskFetcher(enabled,gate){
 }
 async function main(){
   let cli;try{cli=parseCli(process.argv.slice(2));}catch(e){console.error(e.message);process.exit(2);}
-  if(cli.help||!cli.opp.length){console.log('用法：node scripts/veto-cli.mjs "对手1" … [--mine "我方1" …] [--json]\n  参数可为昵称（照截图原样）、SteamID64 或 steamcommunity.com/profiles/ 链接。');process.exit(cli.help?0:2);}
+  if(cli.help||(!cli.opp.length&&!cli.images.length)){console.log('用法：node scripts/veto-cli.mjs "对手1" … [--mine "我方1" …] [--image 截图.png …] [--mine-image 我方截图.png] [--json]\n  参数可为昵称（照截图原样）、SteamID64 或 steamcommunity.com/profiles/ 链接。');process.exit(cli.help?0:2);}
   console.error('ℹ️ 个人使用的低频查询：单并发、≥1秒间隔、无重试、缓存10分钟；遇到限流/拒绝会暂停30分钟。');
   const gate=new Gate(1000);const disk=diskFetcher(cli.cache,gate);
   if(disk.store.blockedUntil>Date.now())gate.blockedUntil=disk.store.blockedUntil;
   const stats=new StatsClient({gate,fetcher:disk.fetcher}),search=new SearchClient({gate,fetcher:disk.fetcher});
   const deps={search:k=>search.search(k),getStats:id=>stats.get(id)};
-  const opp=await resolveAll(cli.opp,deps),mine=await resolveAll(cli.mine,deps);
+  const fromImages=async(files,label)=>{
+    if(!files.length)return [];
+    const {recognizeNames}=await import('../server/image-ocr.mjs');const out=[];
+    for(const f of files){
+      let r;try{r=await recognizeNames(fs.readFileSync(f));}catch(e){console.log(`> 截图 ${f}：识别失败 — ${e.message}`);continue;}
+      console.log(`> 截图识别（${label}）${f}：${r.names.length} 个昵称，${r.ms} ms`);
+      r.names.forEach((n,i)=>console.log(`>  ${i+1}. ${n.name}  ${Math.round(n.confidence*100)}%${n.low?(n.trimmed?' ⚠ 装饰符号已去掉':' ⚠ 低置信度'):''}${n.raw!==n.name?`（原文 ${n.raw}）`:''}`));
+      for(const n of r.names)if(!out.some(o=>o.name===n.name))out.push({name:n.name,decorated:n.decorated});
+    }
+    if(out.length>5)console.log(`> ⚠ ${label}识别到 ${out.length} 个名字，只用前 5 个：${out.slice(5).map(o=>o.name).join('、')} 未使用`);
+    if(files.length)console.log('');
+    return out.slice(0,5);
+  };
+  const oppIn=[...cli.opp,...await fromImages(cli.images,'对手')].slice(0,5),mineIn=[...cli.mine,...await fromImages(cli.mineImages,'我方')].slice(0,5);
+  if(!oppIn.length){console.log('一个对手昵称都没识别到，无法分析。');process.exit(0);}
+  const opp=await resolveAll(oppIn,deps),mine=await resolveAll(mineIn,deps);
   if(gate.blockedUntil>Date.now()){disk.store.blockedUntil=gate.blockedUntil;disk.save();}
   const rep=buildReport(opp,mine);
   console.log(renderMarkdown(rep));

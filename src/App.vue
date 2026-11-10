@@ -19,7 +19,7 @@ async function refreshSetup(){setup.value=await request('/api/setup');allow.valu
 async function save(){await request('/api/settings',{online:allow.value,...(localId.value?{localId:localId.value}:{})});notice.value='设置仅在本次助手会话生效。';}
 async function watch(){await request('/api/watch',{path:logPath.value});notice.value='已监听新追加的日志。真实分队解析尚未验证，不会自动猜队伍。';}
 async function paste(){await request('/api/manual',{text:manual.value});notice.value='已提交五人名单。此为手动备用模式，不代表自动识别成功。';}
-onMounted(async()=>{try{state.value=await request('/api/state');allow.value=!!state.value.online;await refreshSetup();}catch{error.value='无法连接本机助手，请先运行 npm start。';}if(new URLSearchParams(location.search).has('snapshot')){connection.value=true;let n=0;const poll=async()=>{try{state.value=await request('/api/state');}catch{}if(++n<40&&state.value.veto?.status==='fetching')setTimeout(poll,500);};setTimeout(poll,500);return;} // 截图模式：不开 SSE，便于无头浏览器结束渲染
+onMounted(async()=>{try{state.value=await request('/api/state');allow.value=!!state.value.online;await refreshSetup();}catch{error.value='无法连接本机助手，请先运行 npm start。';}if(new URLSearchParams(location.search).has('snapshot')){connection.value=true;let n=0;const poll=async()=>{try{state.value=await request('/api/state');}catch{}const st=state.value.veto?.status;if(++n<60&&!(n>8&&['ready','partial'].includes(st)))setTimeout(poll,500);};setTimeout(poll,500);return;} // 截图模式：不开 SSE，便于无头浏览器结束渲染
  events=new EventSource('/api/events');events.onopen=()=>connection.value=true;events.onerror=()=>connection.value=false;events.onmessage=e=>{state.value=JSON.parse(e.data);};});
 onUnmounted(()=>events?.close());
 </script>

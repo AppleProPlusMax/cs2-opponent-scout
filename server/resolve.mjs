@@ -19,7 +19,10 @@ export function pickAmong(cands,keyword){
  * 解析一个参数。search(keyword) 返回 SearchClient.search 结果；getStats(id) 返回 normalizeStats 结果。
  * 返回 {status:'confirmed'|'auto'|'excluded', input, steamId?, name?, stats?, alternatives:[], reason}
  */
-export async function resolveOne(raw,{search,getStats,maxTries=3}){
+export const MAX_AUTO_SAME_NAME=3;
+export async function resolveOne(input,{search,getStats,maxTries=3}){
+  // input 可以是字符串，或 OCR 结果 {name, decorated}：decorated = 截图里有装饰符号但 OCR 读不出来
+  const raw=typeof input==='string'?input:input?.name;const decorated=typeof input==='object'&&!!input?.decorated;
   const a=parseArg(raw);
   if(a.kind==='invalid')return {status:'excluded',input:a.input,reason:a.reason,alternatives:[]};
   let pool,status,reason,alternatives=[];
@@ -28,8 +31,11 @@ export async function resolveOne(raw,{search,getStats,maxTries=3}){
     let r;try{r=await search(a.input);}catch(e){return {status:'excluded',input:a.input,reason:'搜索失败：'+e.message,alternatives:[]};}
     if(r.status==='error')return {status:'excluded',input:a.input,reason:'搜索失败：'+(r.message||'未知错误'),alternatives:[]};
     const cands=r.candidates||[];const exact=cands.filter(c=>c.exact);const core=cands.filter(c=>c.level==='core');
-    if(exact.length===1){pool=exact;status='confirmed';reason=exact[0].level==='exact'?'唯一完全同名':'唯一同名（忽略全角/空格/不可见字符）';}
+    if(exact.length===1&&!decorated){pool=exact;status='confirmed';reason=exact[0].level==='exact'?'唯一完全同名':'唯一同名（忽略全角/空格/不可见字符）';}
+    else if(exact.length>1&&decorated)return {status:'excluded',input:a.input,reason:`截图中的昵称带装饰符号（OCR 无法还原），“${a.input}”有 ${exact.length} 个同名账号，无法确定（请改名或填 SteamID）`,alternatives:pickAmong(exact,a.input).slice(0,4).map(brief)};
+    else if(exact.length>MAX_AUTO_SAME_NAME&&!defaultNameSuffix(a.input))return {status:'excluded',input:a.input,reason:`同名账号过多（${exact.length} 个），无法可靠自动选择（请填 SteamID）`,alternatives:pickAmong(exact,a.input).slice(0,4).map(brief)};
     else if(exact.length>1){pool=pickAmong(exact,a.input);status='auto';reason=`${exact.length} 个同名账号，按${defaultNameSuffix(a.input)?'SteamID 尾号、':''}天梯分/场次自动选择`;}
+    else if(exact.length===1&&decorated){pool=exact;status='auto';reason='OCR 去掉了装饰符号；唯一同名账号';}
     else if(core.length===1){pool=core;status='auto';reason='无完全同名；去装饰后唯一相近账号';}
     else return {status:'excluded',input:a.input,reason:core.length?`无完全同名；去装饰后有 ${core.length} 个相近账号，无法确定（需 SteamID）`:'没有找到该昵称',alternatives:(core.length?core:cands).slice(0,4).map(brief)};
   }

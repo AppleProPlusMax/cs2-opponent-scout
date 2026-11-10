@@ -62,3 +62,19 @@ i.low{border-color:#7c6a3c;color:#d8bd75}i.high{border-color:#4d6c3c;color:#bfe1
 
 .cands em.core{color:#d8bd75}.cands em.normalized{color:#bfe19a}.cands small.suffix{color:#9fd0ff}
 .cands button.more{justify-content:center;color:#9aa6ae;border-style:dashed}
+
+.shot-panel{display:grid;grid-template-columns:300px 1fr;gap:18px;margin:4px 0 20px;border:1px solid #2f4a2a;border-radius:10px;padding:16px;background:#0f1612}
+.shot-drop{border:1.5px dashed #4d6b3c;border-radius:8px;min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px;cursor:pointer;text-align:center;color:#9aa6ae;font-size:12px}
+.shot-drop img{max-height:260px;max-width:100%;border-radius:4px}.shot-drop b{display:block;color:#dff3c6;font-size:14px;margin-bottom:4px}
+.shot-names{display:grid;gap:10px;align-content:start}
+.shot-opts{display:flex;gap:16px;align-items:center;font-size:12px;color:#9aa6ae}.shot-opts select{background:#0b1015;color:#e9edef;border:1px solid #2b3640;border-radius:4px;padding:3px 6px}
+.name-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.name-chip{display:flex;align-items:center;gap:6px;border:1px solid #3f5f2c;background:#141f14;border-radius:6px;padding:4px 8px}
+.name-chip.low{border-color:#8a6d2f;background:#211c10}
+.name-chip input{background:transparent;border:0;color:#e9edef;width:128px;font-weight:600}
+.name-chip small{color:#8d9aa3;font-size:10px}.name-chip small.warn{color:#e0c36a}.name-chip small.raw{color:#6f7b84}
+.resolution{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:12px}
+.resolution li{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;padding:5px 8px;border-radius:5px;background:#ffffff06}
+.resolution li b{font-size:10px;padding:1px 6px;border-radius:3px}.resolution li.confirmed b{background:#2c4519;color:#d4f7a8}.resolution li.auto b{background:#4a3d16;color:#f2d98a}.resolution li.excluded b{background:#4d1f24;color:#ffb0b4}
+.resolution code{color:#8d9aa3;font-size:10.5px}.resolution span{color:#9aa6ae}.resolution small{flex-basis:100%;color:#6f7b84}
+@media (max-width:1100px){.shot-panel{grid-template-columns:1fr}}

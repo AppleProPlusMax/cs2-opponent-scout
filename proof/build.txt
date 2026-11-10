@@ -1,1 +1,1 @@
-✓ built in 794ms
+✓ built in 725ms

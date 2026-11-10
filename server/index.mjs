@@ -10,6 +10,7 @@ import {SearchClient} from './search.mjs';
 import {VetoSession,parseVetoBody} from './veto.mjs';
 import {runWindowsOcr,extractNameCandidates} from './ocr.mjs';
 import {POOL_META} from './maps.mjs';
+import {recognizeNames,MAX_BYTES} from './image-ocr.mjs';
 import {ScoutState} from './state.mjs';
 import {LogTail,detectPaths} from './watcher.mjs';
 import {parseOfficialLine,parseFixtureLine,parseIds,isSteamId} from './parser.mjs';
@@ -46,7 +47,7 @@ app.addHook('onRequest',async(req,reply)=>{
 });
 app.addHook('onSend',async(req,reply,payload)=>{
  reply.header('X-Content-Type-Options','nosniff');reply.header('Referrer-Policy','no-referrer');
- reply.header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.wmpvp.com https://*.steamstatic.com https://steamcdn-a.akamaihd.net; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");return payload;
+ reply.header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.wmpvp.com https://*.steamstatic.com https://steamcdn-a.akamaihd.net; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");return payload;
 });
 app.setErrorHandler((error,req,reply)=>reply.code(error.statusCode||400).send({error:error.statusCode===500?'本地处理失败':error.message.slice(0,180)}));
 app.get('/api/state',async()=>full());
@@ -76,6 +77,24 @@ app.post('/api/manual',async(req,reply)=>{
 app.post('/api/watch',async(req)=>{
  if(req.body?.stop){watcher.stop();state.log.status='idle';state.clear('日志监听已停止');return {ok:true};}
  await watcher.start(req.body?.path);state.mode='auto';state.activeKey=null;state.clear('监听已开启；等待已验证的分队格式。目前需要真实样本适配。');return {ok:true};
+});
+app.addContentTypeParser(/^image\/(png|jpeg|webp|bmp|gif)$/,{parseAs:'buffer',bodyLimit:MAX_BYTES},(req,body,done)=>done(null,body));
+let ocrBusy=false;
+if(demo||process.env.SCOUT_PROOF==='1'){const {readFile}=await import('node:fs/promises');app.get('/api/demo/sample-image',async(req,reply)=>reply.type('image/png').send(await readFile(path.join(root,'fixtures','user-opponent-panel.png'))));}
+// 截图识别：图片只在内存中处理，不保存；OCR 在本机运行，不访问网络。
+app.post('/api/veto/image',{bodyLimit:MAX_BYTES},async(req,reply)=>{
+ if(!Buffer.isBuffer(req.body))return reply.code(415).send({error:'请上传 PNG / JPEG / WebP / BMP 截图'});
+ if(ocrBusy)return reply.code(429).send({error:'正在识别上一张图片'});
+ ocrBusy=true;try{const r=await recognizeNames(req.body);return r;}finally{ocrBusy=false;}
+});
+let lastNames=0;
+app.post('/api/veto/names',async(req,reply)=>{
+ if(!demo&&!state.online)return reply.code(400).send({error:'请先勾选“允许本次会话查询”'});
+ if(Date.now()-lastNames<5000)return reply.code(429).send({error:'每5秒最多提交一次分析'});
+ const take=(l,label)=>{if(l==null)return [];if(!Array.isArray(l)||l.length>5)throw Error(label+'最多 5 个名字');return l.map(x=>typeof x==='string'?{name:x.slice(0,64),decorated:false}:{name:String(x?.name??'').slice(0,64),decorated:!!x?.decorated}).filter(x=>x.name.trim());};
+ const opponents=take(req.body?.opponents,'对手'),mine=take(req.body?.mine,'我方');
+ if(!opponents.length)return reply.code(400).send({error:'至少需要 1 个对手昵称'});
+ lastNames=Date.now();veto.startFromNames({opponents,mine},k=>searchClient.search(k));return {ok:true};
 });
 let lastVeto=0;
 app.post('/api/veto',async(req,reply)=>{
