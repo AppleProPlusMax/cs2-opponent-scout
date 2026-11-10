@@ -1,5 +1,5 @@
 <script setup>
-import {computed,onMounted,reactive,ref,watch} from 'vue';
+import {computed,onMounted,onUnmounted,reactive,ref,watch} from 'vue';
 const props=defineProps({state:Object,request:Function,action:Function,busy:Boolean});
 const isId=v=>/^\d{17}$/.test(String(v||'').trim());
 const slot=()=>({input:'',candidates:[],chosen:null,loading:false,msg:'',page:1,keyword:''});
@@ -41,7 +41,7 @@ function useOcr(c){const s=teams[ocrTarget.value].find(x=>!x.chosen&&!x.input)||
 const analyze=()=>props.action(async()=>{await props.request('/api/veto',{opponents:confirmed('opp'),mine:showMine.value?confirmed('mine'):[]});});
 const consent=()=>props.action(async()=>{await props.request('/api/settings',{online:allow.value});});
 // ===== 截图识别 =====
-const shot=reactive({busy:false,error:'',names:[],team:'opp',auto:true,ms:null,preview:null});
+const shot=reactive({busy:false,error:'',warning:'',names:[],team:'opp',auto:true,ms:null,preview:null});
 const fileInput=ref(null);
 async function recognize(blob){
   shot.error='';if(!blob)return;
@@ -52,7 +52,7 @@ async function recognize(blob){
   try{
     const r=await fetch('/api/veto/image',{method:'POST',headers:{'Content-Type':blob.type,'X-Scout-Local':'1'},body:blob});const d=await r.json();
     if(!r.ok)throw Error(d.error||'识别失败');
-    shot.names=d.names.map(n=>({...n,edited:n.name}));shot.ms=d.ms;
+    shot.names=d.names.map(n=>({...n,edited:n.name}));shot.ms=d.ms;shot.warning=d.warning||'';
     if(!shot.names.length)shot.error='没有识别到昵称，可手动添加。';
     else if(shot.auto&&(allow.value||props.state.demo))await runNames();
   }catch(e){shot.error=e.message;}finally{shot.busy=false;}
@@ -68,6 +68,7 @@ const runNames=()=>props.action(async()=>{
 const resolutionText={confirmed:'已确认',auto:'自动选择·待确认',excluded:'未查到'};
 onMounted(()=>{if(typeof window!=='undefined')window.addEventListener('paste',onPaste);
   if(typeof location!=='undefined'&&location.hash==='#demo-image')fetch('/api/demo/sample-image').then(r=>r.blob()).then(recognize);});
+onUnmounted(()=>{if(typeof window!=='undefined')window.removeEventListener('paste',onPaste);if(shot.preview)URL.revokeObjectURL(shot.preview);});
 const runOcr=()=>props.action(async()=>{await props.request('/api/ocr/run',{titlePattern:titlePattern.value});});
 watch(()=>props.state.online,v=>{allow.value=!!v;},{immediate:true});
 function hydrate(){
@@ -105,13 +106,14 @@ onMounted(demoConfirm);watch(()=>[props.state.demo,veto.value.players.length],de
     <div class="shot-drop" role="button" tabindex="0" @click="fileInput?.click()" @keydown.enter="fileInput?.click()">
       <img v-if="shot.preview" :src="shot.preview" alt="截图预览">
       <div><b>{{shot.busy?'识别中…':'拖入 / 点击选择 / Ctrl+V 粘贴截图'}}</b><span>完美客户端的对手队伍面板或选图页截图。图片只在本机内存中识别，不保存、不上传。</span></div>
-      <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden @change="onPick">
+      <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" hidden @change="onPick">
     </div>
     <div class="shot-names">
       <div class="panel-kicker">识别结果（可编辑；低置信度已标出）<span v-if="shot.ms"> · {{shot.ms}} ms</span></div>
       <div class="shot-opts"><label>识别为 <select v-model="shot.team"><option value="opp">对手</option><option value="mine">我方</option></select></label><label class="checkbox-row"><input type="checkbox" v-model="shot.auto">识别后自动分析</label></div>
       <div class="name-chips"><span v-for="(n,i) in shot.names" :key="i" :class="['name-chip',{low:n.low}]"><input v-model="n.edited" :aria-label="`昵称 ${i+1}`"><small v-if="n.confidence!=null">{{Math.round(n.confidence*100)}}%</small><small v-if="n.low" class="warn">{{n.trimmed?'装饰符号已去掉':'低置信度'}}</small><small v-if="n.raw&&n.raw!==n.name" class="raw">原文 {{n.raw}}</small><button class="text-button" @click="shot.names.splice(i,1)" aria-label="删除">×</button></span>
         <button class="secondary-button" @click="addName">＋ 添加</button></div>
+      <div v-if="shot.warning" class="slot-msg">{{shot.warning}}</div>
       <div v-if="shot.error" class="slot-msg">{{shot.error}}</div>
       <button class="primary-button" :disabled="busy||shot.busy||!shot.names.some(n=>n.edited.trim())" @click="runNames">用这些名字分析（查到几个用几个） ↗</button>
       <ul v-if="veto.resolution?.length" class="resolution"><li v-for="(r,i) in veto.resolution" :key="i" :class="r.status"><b>{{resolutionText[r.status]}}</b> {{r.input}}<code v-if="r.steamId">{{r.steamId}}</code><span>{{r.reason}}</span><small v-if="r.alternatives?.length">备选：{{r.alternatives.map(a=>`${a.name||'?'}(${a.steamId})`).join('；')}}</small></li></ul>

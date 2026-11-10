@@ -1,12 +1,27 @@
 #!/usr/bin/env node
 // 截图 → 分析：node scripts/veto-cli.mjs "名1" "名2" … [--mine "我方1" …] [--json] [--no-cache]
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {Gate} from '../server/gate.mjs';
 import {StatsClient} from '../server/stats.mjs';
 import {SearchClient} from '../server/search.mjs';
 import {resolveAll} from '../server/resolve.mjs';
 import {buildReport,renderMarkdown} from '../server/report.mjs';
-const CACHE_FILE='/tmp/veto-cache.json',TTL=600000;
+
+export const CACHE_FILE=path.join(os.tmpdir(),'cs2-veto-cache.json');
+export const LAST_JSON=path.join(os.tmpdir(),'cs2-veto-last.json');
+const TTL=600000;
+
+export function isCliEntry(metaUrl,argv1){
+  if(!argv1)return false;
+  try{
+    const a=pathToFileURL(path.resolve(argv1)).href;
+    return process.platform==='win32'?a.toLowerCase()===String(metaUrl).toLowerCase():a===metaUrl;
+  }catch{return false;}
+}
+
 export function parseCli(argv){
   const opp=[],mine=[],images=[],mineImages=[];let target=opp,json=false,cache=true;
   for(let i=0;i<argv.length;i++){const a=argv[i];
@@ -15,7 +30,8 @@ export function parseCli(argv){
   if(opp.length>5||mine.length>5)throw Error('每队最多 5 人');
   return {opp,mine,images,mineImages,json,cache};
 }
-/** 跨次运行的磁盘缓存（10 分钟）与熔断状态：只缓存成功响应，不缓存错误。 */
+
+/** 跨次运行的磁盘缓存（10 分钟）与熔断状态：只缓存成功响应，不缓存错误。路径用 os.tmpdir()，Windows / Linux 都可用。 */
 function diskFetcher(enabled,gate){
   let store={entries:{},blockedUntil:0};
   try{if(enabled)store=JSON.parse(fs.readFileSync(CACHE_FILE,'utf8'));}catch{}
@@ -31,6 +47,7 @@ function diskFetcher(enabled,gate){
   };
   return {fetcher,store,save};
 }
+
 async function main(){
   let cli;try{cli=parseCli(process.argv.slice(2));}catch(e){console.error(e.message);process.exit(2);}
   if(cli.help||(!cli.opp.length&&!cli.images.length)){console.log('用法：node scripts/veto-cli.mjs "对手1" … [--mine "我方1" …] [--image 截图.png …] [--mine-image 我方截图.png] [--json]\n  参数可为昵称（照截图原样）、SteamID64 或 steamcommunity.com/profiles/ 链接。');process.exit(cli.help?0:2);}
@@ -44,7 +61,7 @@ async function main(){
     const {recognizeNames}=await import('../server/image-ocr.mjs');const out=[];
     for(const f of files){
       let r;try{r=await recognizeNames(fs.readFileSync(f));}catch(e){console.log(`> 截图 ${f}：识别失败 — ${e.message}`);continue;}
-      console.log(`> 截图识别（${label}）${f}：${r.names.length} 个昵称，${r.ms} ms`);
+      console.log(`> 截图识别（${label}）${f}：${r.names.length} 个昵称，${r.ms} ms${r.cached?'（缓存）':''}${r.warning?'\n> ⚠ '+r.warning:''}`);
       r.names.forEach((n,i)=>console.log(`>  ${i+1}. ${n.name}  ${Math.round(n.confidence*100)}%${n.low?(n.trimmed?' ⚠ 装饰符号已去掉':' ⚠ 低置信度'):''}${n.raw!==n.name?`（原文 ${n.raw}）`:''}`));
       for(const n of r.names)if(!out.some(o=>o.name===n.name))out.push({name:n.name,decorated:n.decorated});
     }
@@ -58,7 +75,7 @@ async function main(){
   if(gate.blockedUntil>Date.now()){disk.store.blockedUntil=gate.blockedUntil;disk.save();}
   const rep=buildReport(opp,mine);
   console.log(renderMarkdown(rep));
-  if(cli.json){fs.writeFileSync('/tmp/veto-last.json',JSON.stringify(rep,null,1));console.error('完整 JSON：/tmp/veto-last.json');}
+  if(cli.json){fs.writeFileSync(LAST_JSON,JSON.stringify(rep,null,1));console.error('完整 JSON：'+LAST_JSON);}
   process.exit(0);
 }
-if(import.meta.url===`file://${process.argv[1]}`)main();
+if(isCliEntry(import.meta.url,process.argv[1]))main();

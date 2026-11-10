@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {parseArg,resolveOne,resolveAll,pickAmong} from '../server/resolve.mjs';
 import {buildReport,renderMarkdown} from '../server/report.mjs';
 import {normalizeSearch,rankCandidates,summarize} from '../server/search.mjs';
-import {parseCli} from '../scripts/veto-cli.mjs';
+import {parseCli,isCliEntry,CACHE_FILE,LAST_JSON} from '../scripts/veto-cli.mjs';
+import os from 'node:os';
+import path from 'node:path';
+import {pathToFileURL,fileURLToPath} from 'node:url';
 import samples from '../fixtures/search-samples.json' with {type:'json'};
 import {demoMapStats} from '../fixtures/demo.mjs';
 // 离线：用真实搜索样本 + 合成战绩
@@ -51,4 +54,14 @@ test('gate.refund: cache hits do not consume the 1s spacing; network calls still
  const {Gate}=await import('../server/gate.mjs');const g=new Gate(200);const t0=Date.now();
  await g.run(async()=>g.refund());await g.run(async()=>g.refund());assert.ok(Date.now()-t0<100);
  await g.run(async()=>1);const t1=Date.now();await g.run(async()=>1);assert.ok(Date.now()-t1>=190);
+});
+
+test('CLI cache/json paths use os.tmpdir (Windows-safe); isCliEntry uses pathToFileURL',()=>{
+ assert.equal(CACHE_FILE,path.join(os.tmpdir(),'cs2-veto-cache.json'));
+ assert.equal(LAST_JSON,path.join(os.tmpdir(),'cs2-veto-last.json'));
+ const cli=new URL('../scripts/veto-cli.mjs',import.meta.url);
+ assert.equal(isCliEntry(cli.href,fileURLToPath(cli)),true);
+ assert.equal(isCliEntry(cli.href,'/tmp/not-the-cli.mjs'),false);
+ assert.equal(isCliEntry(cli.href,''),false);
+ assert.notEqual(isCliEntry('file:///D:/app/scripts/veto-cli.mjs','file://D:\\app\\scripts\\veto-cli.mjs'),true); // 旧写法 file://+argv 不能当相等依据
 });

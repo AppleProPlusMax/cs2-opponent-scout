@@ -1,6 +1,6 @@
 {
   "name": "cs2-opponent-scout",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,7 +13,8 @@
     "demo": "node server/index.mjs --demo",
     "test": "node --test tests/*.test.mjs",
     "fixture:replay": "node fixtures/replay.mjs",
-    "veto": "node scripts/veto-cli.mjs"
+    "veto": "node scripts/veto-cli.mjs",
+    "postinstall": "node scripts/prune-native.mjs"
   },
   "dependencies": {
     "@fastify/static": "^10.1.10",

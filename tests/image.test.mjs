@@ -3,19 +3,24 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {spawn} from 'node:child_process';
 import sharp from 'sharp';
-import {recognizeNames,extractNames,cleanName,findColumns,inspectImage} from '../server/image-ocr.mjs';
+import {recognizeNames,extractNames,cleanName,findColumns,inspectImage,columnWarning,orientedSize,clearOcrCache} from '../server/image-ocr.mjs';
 import {resolveOne} from '../server/resolve.mjs';
 import {normalizeSearch,rankCandidates,summarize,coreName} from '../server/search.mjs';
 import samples from '../fixtures/search-samples.json' with {type:'json'};
 const SAMPLE=fs.readFileSync(new URL('../fixtures/user-opponent-panel.png',import.meta.url));
 const EXPECTED=['用户2764643','◢◤Avicii◥◣','我的大巴好基','小火龙YEYA','完美霸霸'];
 test('OCR integration on the real panel sample: 5 names, order kept, decorated name tolerated',{timeout:60000},async()=>{
+ clearOcrCache();
  const r=await recognizeNames(SAMPLE);
  assert.equal(r.names.length,5,JSON.stringify(r.names.map(n=>n.raw)));
  r.names.forEach((n,i)=>assert.equal(coreName(n.name).toLowerCase(),coreName(EXPECTED[i]).toLowerCase(),`#${i+1} ${n.raw}`));
  assert.ok(r.names[1].low&&r.names[1].decorated,'装饰昵称必须标为低置信度/带装饰');
  assert.ok(r.names.filter((_,i)=>i!==1).every(n=>!n.low));
  assert.ok(!r.names.some(n=>/队伍|de/.test(n.name)),'左侧无关文字不能混入');
+ assert.equal(r.cached,false);assert.equal(r.warning,null);
+ const hit=await recognizeNames(SAMPLE);
+ assert.equal(hit.cached,true);assert.deepEqual(hit.names.map(n=>n.name),r.names.map(n=>n.name));
+ assert.ok(hit.ms<=r.ms);
 });
 test('cleanName trims digits glued to decorated Latin names, keeps real digits',()=>{
  assert.deepEqual(cleanName('4Avicli47'),{name:'Avicli',trimmed:true});assert.deepEqual(cleanName('Avicii4'),{name:'Avicii',trimmed:true});
@@ -57,4 +62,17 @@ test('HTTP: /api/veto/image OCRs in memory; rejects wrong type; names flow resol
  const n=await fetch(url+'/api/veto/names',{method:'POST',headers:{'Content-Type':'application/json','X-Scout-Local':'1'},body:JSON.stringify({opponents:['Aster','不存在的人',{name:'M1RAGE',decorated:false}]})});assert.equal(n.status,200);
  let s;for(let i=0;i<50;i++){s=await (await fetch(url+'/api/state')).json();if(['ready','partial'].includes(s.veto.status)&&s.veto.resolution.length===3)break;await new Promise(r=>setTimeout(r,100));}
  assert.deepEqual(s.veto.resolution.map(x=>x.status),['confirmed','excluded','confirmed']);assert.equal(s.veto.matrix.oppTotal,2);
+});
+
+test('inspectImage uses EXIF-oriented size; rejects oversized sides',async()=>{
+ const jpeg=await sharp({create:{width:40,height:20,channels:3,background:'#f00'}}).jpeg().withMetadata({orientation:6}).toBuffer();
+ const m=await inspectImage(jpeg);assert.equal(m.width,20);assert.equal(m.height,40);
+ assert.equal(orientedSize({width:40,height:20,autoOrient:{width:20,height:40}}).width,20);
+ const huge=await sharp({create:{width:8001,height:8,channels:3,background:'#000'}}).png().toBuffer();
+ await assert.rejects(inspectImage(huge),/尺寸异常/);
+});
+test('columnWarning flags two-team screenshots; extractNames treats missing conf as low',()=>{
+ assert.equal(columnWarning(1),null);assert.match(columnWarning(2),/2 列/);
+ const n=extractNames([{text:'某某玩家',conf:undefined,cx:145,cy:40,x0:120,x1:170,y0:30,y1:50,w:50,h:20}],{width:210});
+ assert.equal(n[0].low,true);assert.equal(n[0].confidence,0);
 });

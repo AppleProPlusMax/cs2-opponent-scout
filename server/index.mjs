@@ -10,7 +10,7 @@ import {SearchClient} from './search.mjs';
 import {VetoSession,parseVetoBody} from './veto.mjs';
 import {runWindowsOcr,extractNameCandidates} from './ocr.mjs';
 import {POOL_META} from './maps.mjs';
-import {recognizeNames,MAX_BYTES} from './image-ocr.mjs';
+const MAX_BYTES=8*1024*1024; // 与 server/image-ocr.mjs 保持一致；此处不静态导入以免启动时加载 sharp/OCR
 import {ScoutState} from './state.mjs';
 import {LogTail,detectPaths} from './watcher.mjs';
 import {parseOfficialLine,parseFixtureLine,parseIds,isSteamId} from './parser.mjs';
@@ -49,7 +49,7 @@ app.addHook('onSend',async(req,reply,payload)=>{
  reply.header('X-Content-Type-Options','nosniff');reply.header('Referrer-Policy','no-referrer');
  reply.header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.wmpvp.com https://*.steamstatic.com https://steamcdn-a.akamaihd.net; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");return payload;
 });
-app.setErrorHandler((error,req,reply)=>reply.code(error.statusCode||400).send({error:error.statusCode===500?'本地处理失败':error.message.slice(0,180)}));
+app.setErrorHandler((error,req,reply)=>{const code=Number(error.statusCode)||400;const msg=code===500?'本地处理失败':String(error.message||'请求无效').slice(0,180);return reply.code(code).send({error:msg});});
 app.get('/api/state',async()=>full());
 app.get('/api/events',async(req,reply)=>{
  reply.hijack();const res=reply.raw;res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});
@@ -85,7 +85,7 @@ if(demo||process.env.SCOUT_PROOF==='1'){const {readFile}=await import('node:fs/p
 app.post('/api/veto/image',{bodyLimit:MAX_BYTES},async(req,reply)=>{
  if(!Buffer.isBuffer(req.body))return reply.code(415).send({error:'请上传 PNG / JPEG / WebP / BMP 截图'});
  if(ocrBusy)return reply.code(429).send({error:'正在识别上一张图片'});
- ocrBusy=true;try{const r=await recognizeNames(req.body);return r;}finally{ocrBusy=false;}
+ ocrBusy=true;try{const {recognizeNames}=await import('./image-ocr.mjs');return await recognizeNames(req.body);}finally{ocrBusy=false;}
 });
 let lastNames=0;
 app.post('/api/veto/names',async(req,reply)=>{

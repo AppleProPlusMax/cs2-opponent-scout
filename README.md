@@ -1,8 +1,8 @@
 # FIVE / CS2 对手速览 · 选图助手
 
-> v0.2：默认页面改为 **选图助手**。在完美平台匹配成功后的选图/禁图倒计时里，按地图对比对手（和可选的我方）历史数据，给出 BAN / PICK 建议。
+> v0.4.1：默认页面为 **选图助手**。把对手面板截图拖进页面或用 CLI `--image`，程序自己识别昵称并给出 BAN / PICK。v0.4.1 修复了 Windows 下 CLI 入口和缓存路径，并裁剪安装体积（见 `docs/optimization.md`）。
 
-## 截图识别（v0.4，推荐）
+## 截图识别（v0.4.1，推荐）
 
 **网页版：** 打开“选图助手”，把完美客户端的对手队伍面板或选图页截图**拖进去、点击选择，或直接 Ctrl+V 粘贴**。
 
@@ -22,15 +22,14 @@ node scripts/veto-cli.mjs --image 截图.png [--image 另一张.png] [--mine-ima
 程序先打印识别出的昵称（含置信度），再输出报告。
 
 **识别引擎：** PaddleOCR v4 中文模型，通过 `@gutenye/ocr-node` 调用 `onnxruntime-node`，在 CPU 上运行。
-- **安装与离线：** 模型（约 16 MB）随 npm 包一起安装，**`npm ci` 后可完全离线使用**，不需要 Python、管理员权限或语言包。第一次识别要加载模型，约 1–2 秒；之后每张约 1.3 秒。
-- **体积：** `onnxruntime-node` 的 npm 包自带各平台的二进制，所以 node_modules 约 690 MB（其中 onnxruntime 约 570 MB）。
-- **安装脚本：** npm 11 默认不运行 onnxruntime 的 postinstall，这不影响使用，因为它只负责可选的 GPU 组件。
+- **安装与离线：** 模型（约 16 MB）随 npm 包一起安装，**`npm ci` 后可完全离线使用**，不需要 Python、管理员权限或语言包。第一次识别要加载模型，约 0.4 秒；之后每张约 1 秒，同一张 10 分钟内再识别会走内存缓存。
+- **体积（v0.4.1）：** `npm ci` 之后会运行 `postinstall`，按当前系统只保留对应平台的 CPU 二进制，并去掉 CUDA/TensorRT。Linux x64 实测 `node_modules` 约 **172 MB**（`onnxruntime-node` 约 47 MB）。Windows x64 预计约 **190 MB**，会保留 `win32-x64`（含 DirectML），不要把 Linux 上裁过的 `node_modules` 拷到 Windows。未裁剪前约 690 MB。可选：安装前设置 `ONNXRUNTIME_NODE_INSTALL=skip`，避免 Linux 先下载约 270 MB 的 CUDA 再删掉。详见 `docs/optimization.md`。
 - **识别流程：**
-  1. 整图识别一次。
-  2. 找出竖排的队伍列，单独裁剪这一列再识别，避免和旁边无关的文字粘在一起。
+  1. 整图识别一次（大图会先把最长边缩到约 1800 px）。
+  2. 找出竖排的队伍列，单独裁剪这一列再识别，避免和旁边无关的文字粘在一起。若识别到两列，会警告无法判断哪边是对手，请裁成一队或手动选择“识别为”。
   3. 用 2 倍、3 倍放大加灰度增强各识别一次，同一行取置信度高的结果。
   4. 过滤“的队伍”、纯数字、PWA 头像水印和地图名。
-- **图片处理：** 图片只在内存中处理，**不保存、不上传**；只支持 PNG/JPEG/WebP/BMP/GIF，最大 8 MB，按文件内容校验格式。OCR 在本机运行，不需要勾选“允许查询”，但昵称查询仍需要。
+- **图片处理：** 图片只在内存中处理，**不保存、不上传**；只支持 PNG/JPEG/WebP/BMP/GIF，最大 8 MB，按文件内容校验格式，并按 EXIF 方向校正。OCR 在本机运行，不需要勾选“允许查询”，但昵称查询仍需要。
 - **Windows 原生 OCR：** `ocr/pw-ocr.ps1`（Windows.Media.Ocr）保留为可选备用方案。
 
 ## 截图 → 分析（助手代读，旧流程）
@@ -46,8 +45,8 @@ node scripts/veto-cli.mjs --image 截图.png [--image 另一张.png] [--mine-ima
      - 多个同名 → 先看 SteamID 尾号是否与默认昵称“用户+7位数字”一致，再按天梯分、场次自动选择，标为 **自动选择，待确认**，并列出备选 SteamID。
      - 没查到、去装饰后有多个相近账号、资料隐藏或查询失败 → 列在 **未查到** 下，不参与计算。
    - 输出简体中文 Markdown，包含：使用人数 N/5、地图表、BAN 前 3、PICK 前 3（排除前 2 个 BAN）、未查到/待确认、说明。N=0 时不给建议；N≤2 时提示置信度低。始终以退出码 0 结束。
-   - `--json` 会把完整结果写到 `/tmp/veto-last.json`。
-   - 查询方式：单并发，请求间隔 ≥1 秒，不重试。成功响应缓存 10 分钟（`/tmp/veto-cache.json`），命中缓存不再等待间隔。熔断状态跨次运行保留。CLI 不经过网页里的“允许查询”勾选，只在 stderr 打印一行低频个人使用说明。`--no-cache` 可关闭缓存。
+   - `--json` 会把完整结果写到系统临时目录下的 `cs2-veto-last.json`（Windows 一般是 `%TEMP%`）。
+   - 查询方式：单并发，请求间隔 ≥1 秒，不重试。成功响应缓存 10 分钟（系统临时目录下的 `cs2-veto-cache.json`），命中缓存不再等待间隔。熔断状态跨次运行保留。CLI 不经过网页里的“允许查询”勾选，只在 stderr 打印一行低频个人使用说明。`--no-cache` 可关闭缓存。
 3. 助手把输出整理成选图建议回复。网页版“选图助手”仍可正常使用。
 
 ## 选图助手怎么用（网页版）
@@ -230,7 +229,9 @@ Content-Type: application/json
 
 已实现：五卡Vue界面、SSE推送、GSI本机身份自动读取、普通日志增量监听、UTF-8跨块处理、轮转/截断处理、过期/跨局清理、稳定teamId分队算法、手动五人入口、匿名历史统计、缓存限流熔断、错误/隐私/零值区分、Windows候选路径检测、离线演示和自动测试。
 
-未实现：真实Wmpvp分队格式适配（缺少公开原始行和实机样本）、Windows/PAC实机验证、真实比赛自动识别验收、可信当前段位分、昵称搜索、打包exe/开机自启、持久化配置和历史数据库。换边算法只经合成样本测试，不能等同于完美实测。
+已实现（选图）：截图 OCR、昵称搜索、部分玩家也能出 BAN/PICK、CLI `--image`。
+
+未实现：真实Wmpvp分队格式适配（缺少公开原始行和实机样本）、Windows/PAC实机验证、真实比赛自动识别验收、可信当前段位分、打包exe/开机自启、持久化配置和历史数据库。换边算法只经合成样本测试，不能等同于完美实测。
 
 ## 安全边界
 
@@ -245,17 +246,21 @@ Content-Type: application/json
 ## 项目结构 / 验证
 
 ```text
-src/                  Vue仪表盘、设置界面与样式
+src/                  Vue 选图助手、仪表盘、设置界面与样式
+server/image-ocr.mjs  截图 OCR（PaddleOCR，懒加载）
 server/parser.mjs     严格SteamID、官方日志stub、明确fixture parser
 server/watcher.mjs    受限只读tail、路径候选检测
 server/state.mjs      身份、稳定队伍、版本隔离与状态机
 server/stats.mjs      匿名API、字段白名单、缓存限流熔断
 server/index.mjs      本机HTTP/SSE、GSI与静态资源服务
+scripts/veto-cli.mjs  命令行分析（支持 --image）
+scripts/prune-native.mjs  安装后裁剪 onnxruntime 多余平台
+docs/optimization.md  v0.4.1 体积与性能数据
 fixtures/             合成名单、数据与重放脚本
 public/               静态资源
 proof/                界面截图、保存HTML、测试说明
 ```
 
-`npm test`：ID精度、5v5完整性、隐私、换边、GSI身份补全、过期返回隔离、并发去重、缓存、熔断、增量日志、部分UTF-8、日志轮转等。`npm run build`构建生产前端。
+`npm test`：54 项，覆盖 ID 精度、OCR 样本、EXIF、Windows 路径、安装裁剪、缓存熔断、日志等。`npm run build` 构建生产前端。
 
 **不要将测试合成数据或fixture日志说成用户真实战绩或官方日志格式。**
