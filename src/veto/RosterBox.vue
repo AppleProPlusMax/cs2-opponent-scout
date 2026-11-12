@@ -1,0 +1,82 @@
+<script setup>
+// 单队名单：可编辑昵称标签 + 快速添加。直接修改父组件传入的数组（与 VetoView 共享状态）。
+import {computed,ref} from 'vue';
+import {parseQuickNames} from '../ui-utils.mjs';
+const props=defineProps({
+  team:{type:String,default:'opp'},
+  title:{type:String,default:''},
+  hint:{type:String,default:''},
+  list:{type:Array,required:true},
+  resolution:{type:Array,default:()=>[]},
+  max:{type:Number,default:5},
+});
+const emit=defineEmits(['submit']);
+const draft=ref('');
+const isId=v=>/^\d{17}$/.test(String(v||'').trim());
+const count=computed(()=>props.list.filter(n=>n.edited?.trim()).length);
+const TEXT={confirmed:'已确认',auto:'待确认',excluded:'未查到',pending:'待分析',low:'低置信度'};
+
+function status(n){
+  if(n.steamId&&n.statusHint==='confirmed')return 'confirmed';
+  const key=n.edited?.trim();
+  const r=props.resolution.find(x=>(x.team||'opp')===props.team&&(x.input===key||x.input===n.name||x.input===n.raw));
+  if(r)return r.status;
+  if(n.statusHint)return n.statusHint;
+  if(n.steamId)return 'confirmed';
+  if(n.low)return 'low';
+  return 'pending';
+}
+function onEdit(n){
+  if(n.steamId&&n.edited.trim()!==n.name)n.steamId=null;
+  n.statusHint=null;
+}
+function add(){
+  const items=parseQuickNames(draft.value,props.max);
+  if(!items.length){emit('submit');return;}
+  for(const text of items){
+    const entry={name:text,edited:text,steamId:isId(text)?text:null,confidence:null,low:false};
+    const empty=props.list.find(x=>!x.edited?.trim());
+    if(empty)Object.assign(empty,entry);
+    else if(props.list.length<props.max)props.list.push(entry);
+  }
+  draft.value='';
+}
+function onPaste(e){
+  const text=e.clipboardData?.getData('text/plain')||'';
+  if(/[\r\n,，;；\t|]/.test(text)){e.preventDefault();draft.value=text;add();}
+}
+const tip=n=>[
+  n.steamId?`SteamID ${n.steamId}`:'',
+  n.raw&&n.raw!==n.name?`OCR 原文 ${n.raw}`:'',
+  n.confidence!=null?`识别置信度 ${Math.round(n.confidence*100)}%`:'',
+].filter(Boolean).join(' · ');
+</script>
+
+<template>
+  <div :class="['roster',team]">
+    <div class="roster-head">
+      <b>{{title}}</b>
+      <span class="roster-count">{{count}}/{{max}}</span>
+      <small v-if="hint" class="roster-hint">{{hint}}</small>
+      <div class="roster-tools"><slot name="tools"/></div>
+    </div>
+    <ul class="chip-grid" role="list">
+      <li v-for="(n,i) in list" :key="i" :class="['chip-item',status(n)]" :title="tip(n)||undefined">
+        <span class="chip-no">{{i+1}}</span>
+        <input v-model="n.edited" @input="onEdit(n)" @keydown.enter.prevent="emit('submit')"
+          placeholder="昵称或 SteamID" autocomplete="off" spellcheck="false"
+          :aria-label="`${title} 第 ${i+1} 人，${TEXT[status(n)]}`">
+        <small v-if="n.steamId" class="chip-id">…{{n.steamId.slice(-4)}}</small>
+        <small v-else-if="n.confidence!=null" class="chip-conf">{{Math.round(n.confidence*100)}}%</small>
+        <span class="chip-st">{{TEXT[status(n)]}}</span>
+        <button type="button" class="chip-del" @click="list.splice(i,1)" :aria-label="`删除 ${n.edited||'第 '+(i+1)+' 人'}`">×</button>
+      </li>
+      <li v-if="list.length<max" class="chip-add">
+        <input v-model="draft" @keydown.enter.prevent="add" @paste="onPaste" autocomplete="off" spellcheck="false"
+          :placeholder="list.length?'＋ 继续添加，回车确认（空输入回车 = 开始分析）':'＋ 输入或粘贴昵称 / SteamID，多个用换行或逗号分隔'"
+          :aria-label="`添加${title}`">
+        <button v-if="draft.trim()" type="button" class="secondary-button sm" @click="add">添加</button>
+      </li>
+    </ul>
+  </div>
+</template>
