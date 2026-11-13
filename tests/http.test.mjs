@@ -65,6 +65,9 @@ test('custom domain allowlist accepts configured Host and Origin while blocking 
  assert.equal((await req('POST','/gsi',{'Content-Type':'application/json',Host:'scout.example.com','Content-Length':2},'{}')).status,403);
  const setupRes=await req('GET','/api/setup',{Host:'scout.example.com'});
  assert.equal(setupRes.status,200);assert.deepEqual(JSON.parse(setupRes.body).paths,[]);
+ // Even if reverse proxy passes Host: 127.0.0.1:port, X-Forwarded-For / X-Real-IP marks request non-local
+ assert.equal((await req('POST','/api/watch',{...headers,'X-Real-IP':'1.2.3.4','Content-Length':2},'{}')).status,403);
+ assert.equal((await req('POST','/api/ocr/run',{...headers,'X-Forwarded-For':'1.2.3.4','Content-Length':2},'{}')).status,403);
 });
 
 test('SCOUT_ACCESS_TOKEN enforces auth and security headers are set',async t=>{

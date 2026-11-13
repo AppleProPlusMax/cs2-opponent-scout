@@ -29,7 +29,8 @@ const validHosts=new Set(localHosts);
 const validOrigins=new Set([`http://127.0.0.1:${port}`,`http://localhost:${port}`,'http://127.0.0.1:5173','http://localhost:5173']);
 for(const h of parseList(process.env.SCOUT_ALLOWED_HOSTS)){const lh=h.toLowerCase();validHosts.add(lh);validOrigins.add(`https://${lh}`);validOrigins.add(`http://${lh}`);}
 for(const o of parseList(process.env.SCOUT_PUBLIC_ORIGIN)){try{const u=new URL(o);validOrigins.add(u.origin.toLowerCase());validHosts.add(u.host.toLowerCase());}catch{}}
-const isLocalReq=req=>localHosts.has(String(req.headers.host||'').toLowerCase());
+const hasProxyHeaders=req=>Boolean(req.headers['x-forwarded-for']||req.headers['x-real-ip']||req.headers['x-forwarded-host']||req.headers['x-forwarded-proto']||req.headers.forwarded);
+const isLocalReq=req=>localHosts.has(String(req.headers.host||'').toLowerCase())&&!hasProxyHeaders(req);
 const accessToken=String(process.env.SCOUT_ACCESS_TOKEN||'');
 const sha256=v=>createHash('sha256').update(String(v)).digest();
 const accessDigest=accessToken?sha256(accessToken):null;
