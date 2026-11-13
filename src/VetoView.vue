@@ -193,7 +193,7 @@ onMounted(()=>{
     for(const t of ['opp','mine']){const names=(p.get(t)||'').split('|').map(x=>x.trim()).filter(Boolean).slice(0,5);if(names.length)shot[t]=names.map(n=>chip(n));}
     if(shot.mine.length)showMine.value=true;
   }else if(hash==='#demo-image'){
-    fetch('/api/demo/sample-image').then(r=>r.blob()).then(recognize).catch(()=>{});
+    fetch('api/demo/sample-image').then(r=>r.blob()).then(recognize).catch(()=>{});
   }
   loadSavedMine();
 });

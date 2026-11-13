@@ -15,7 +15,8 @@ function showNotice(msg){
 }
 async function request(url,body,opts={}){
   const {signal,rawBody,contentType}=opts;
-  const r=await fetch(url,{method:(body||rawBody)?'POST':'GET',headers:{'X-Scout-Local':'1',...((body||rawBody)?{'Content-Type':contentType||'application/json'}:{})},body:rawBody||(body?JSON.stringify(body):undefined),signal});
+  const target=url.startsWith('/')?url.slice(1):url;
+  const r=await fetch(target,{method:(body||rawBody)?'POST':'GET',headers:{'X-Scout-Local':'1',...((body||rawBody)?{'Content-Type':contentType||'application/json'}:{})},body:rawBody||(body?JSON.stringify(body):undefined),signal});
   let d={};try{d=await r.json();}catch{d={};}
   if(!r.ok){const err=Error(d.error||'本机助手请求失败');err.status=r.status;err.retryAfter=Number(r.headers.get('Retry-After')||d.retryAfter)||0;throw err;}
   return d;
@@ -32,7 +33,7 @@ async function toggleOnline(){
 }
 function go(t){tab.value=t;}
 onMounted(async()=>{try{state.value=await request('/api/state');}catch{error.value='无法连接本机助手，请先运行 npm start。';}if(new URLSearchParams(location.search).has('snapshot')){connection.value=true;let n=0;const poll=async()=>{try{state.value=await request('/api/state');}catch{}const st=state.value.veto?.status;if(++n<60&&!(n>8&&['ready','partial'].includes(st)))setTimeout(poll,500);};setTimeout(poll,500);return;}
- events=new EventSource('/api/events');events.onopen=()=>connection.value=true;events.onerror=()=>connection.value=false;events.onmessage=e=>{try{state.value=JSON.parse(e.data);}catch{}};});
+ events=new EventSource('api/events');events.onopen=()=>connection.value=true;events.onerror=()=>connection.value=false;events.onmessage=e=>{try{state.value=JSON.parse(e.data);}catch{}};});
 onUnmounted(()=>{events?.close();clearTimeout(noticeTimer);});
 </script>
 <template>

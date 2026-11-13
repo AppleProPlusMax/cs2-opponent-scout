@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {demoIds,makeRoster} from '../fixtures/demo.mjs';
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 const headers={'Content-Type':'application/json','X-Scout-Local':'1'};
-async function runServer(t,port,demo=false){
- const child=spawn(process.execPath,['server/index.mjs',...(demo?['--demo']:[])],{env:{...process.env,SCOUT_PORT:String(port)},stdio:['ignore','pipe','pipe']});
+async function runServer(t,port,demo=false,extraEnv={}){
+ const child=spawn(process.execPath,['server/index.mjs',...(demo?['--demo']:[])],{env:{...process.env,SCOUT_PORT:String(port),...extraEnv},stdio:['ignore','pipe','pipe']});
  t.after(()=>child.kill('SIGTERM'));
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('助手启动超时')),8000);child.stdout.on('data',chunk=>{if(chunk.toString().includes('http://')){clearTimeout(timer);resolve();}});child.on('exit',c=>{clearTimeout(timer);if(c)reject(Error('助手退出 '+c));});});
  return {url:`http://127.0.0.1:${port}`,child};
@@ -44,4 +45,17 @@ test('offline fixture watcher drives five cards through stable halftime roster',
  let s=await until(s=>s.cards.length===5&&s.status==='ready');const before=s.cards.map(c=>c.steamId);assert.deepEqual(before,demoIds.slice(5));
  roster.players.forEach(p=>p.side=p.side==='CT'?'T':'CT');roster.timestamp=Date.now();await fs.appendFile(file,'SCOUT_FIXTURE '+JSON.stringify(roster)+'\n');
  s=await until(s=>s.log.lines>=2);assert.deepEqual(s.cards.map(c=>c.steamId),before);assert.equal(s.demo,true);
+});
+
+test('custom domain allowlist accepts configured Host and Origin while blocking others',async t=>{
+ const port=33213;
+ await runServer(t,port,true,{SCOUT_ALLOWED_HOSTS:'scout.example.com',SCOUT_PUBLIC_ORIGIN:'https://portal.example.com:8443'});
+ const req=(method,reqHeaders,body)=>new Promise((resolve,reject)=>{
+  const r=http.request({host:'127.0.0.1',port,path:'/api/reset',method,headers:reqHeaders},res=>{res.resume();res.on('end',()=>resolve(res.statusCode));});
+  r.on('error',reject);if(body)r.write(body);r.end();
+ });
+ assert.equal(await req('POST',{...headers,Host:'scout.example.com',Origin:'https://scout.example.com',...(body=>{return{'Content-Length':Buffer.byteLength(body)}})('{}')},'{}'),200);
+ assert.equal(await req('POST',{...headers,Host:'portal.example.com:8443',Origin:'https://portal.example.com:8443','Content-Length':2},'{}'),200);
+ assert.equal(await req('POST',{...headers,Host:'evil.example',Origin:'https://evil.example','Content-Length':2},'{}'),403);
+ assert.equal(await req('POST',{...headers,Host:'scout.example.com',Origin:'https://evil.example','Content-Length':2},'{}'),403);
 });

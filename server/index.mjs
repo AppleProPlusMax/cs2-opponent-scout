@@ -22,6 +22,12 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const demo=process.argv.includes('--demo');
 const port=Number(process.env.SCOUT_PORT||3210);
 if(!Number.isInteger(port)||port<1024||port>65535)throw Error('SCOUT_PORT 必须在1024–65535');
+const listenHost=process.env.SCOUT_HOST||'127.0.0.1';
+const parseList=v=>String(v||'').split(',').map(s=>s.trim()).filter(Boolean);
+const validHosts=new Set([`127.0.0.1:${port}`,`localhost:${port}`,'127.0.0.1:5173','localhost:5173']);
+const validOrigins=new Set([`http://127.0.0.1:${port}`,`http://localhost:${port}`,'http://127.0.0.1:5173','http://localhost:5173']);
+for(const h of parseList(process.env.SCOUT_ALLOWED_HOSTS)){validHosts.add(h);validOrigins.add(`https://${h}`);validOrigins.add(`http://${h}`);}
+for(const o of parseList(process.env.SCOUT_PUBLIC_ORIGIN)){try{const u=new URL(o);validOrigins.add(u.origin);validHosts.add(u.host);}catch{}}
 const app=Fastify({logger:false,bodyLimit:65536});
 const secret=randomBytes(24).toString('hex');
 const peers=new Set();
@@ -42,10 +48,9 @@ const watcher=new LogTail(line=>{
  state.emit();
 },(status,message)=>{state.log={...state.log,status,message};if(status==='rotated'&&state.mode==='auto')state.clear('日志已轮转；等待新的完整分队名单。');state.emit();});
 app.addHook('onRequest',async(req,reply)=>{
- const validHosts=new Set([`127.0.0.1:${port}`,`localhost:${port}`,'127.0.0.1:5173','localhost:5173']);
- if(!validHosts.has(req.headers.host))return reply.code(403).send({error:'仅允许本机地址访问'});
+ if(!validHosts.has(req.headers.host))return reply.code(403).send({error:'仅允许本机或白名单域名访问'});
  const origin=req.headers.origin;
- if(origin&&!new Set([`http://127.0.0.1:${port}`,`http://localhost:${port}`,'http://127.0.0.1:5173','http://localhost:5173']).has(origin))return reply.code(403).send({error:'拒绝跨站请求'});
+ if(origin&&!validOrigins.has(origin))return reply.code(403).send({error:'拒绝跨站请求'});
  if(req.method==='POST'&&req.url!=='/gsi'&&req.headers['x-scout-local']!=='1')return reply.code(403).send({error:'缺少本机应用请求标识'});
 });
 app.addHook('onSend',async(req,reply,payload)=>{
@@ -168,7 +173,8 @@ const heartbeat=setInterval(()=>{
 },15000);heartbeat.unref();
 if(existsSync(path.join(root,'dist')))await app.register(fastifyStatic,{root:path.join(root,'dist'),setHeaders(res,filePath){const v=/[/\\]assets[/\\]/.test(String(filePath))?'public, max-age=31536000, immutable':'no-cache';if(typeof res.setHeader==='function')res.setHeader('Cache-Control',v);else if(typeof res.header==='function')res.header('Cache-Control',v);}});
 else app.get('/',async(req,reply)=>reply.type('text/plain').send('先运行 npm run build，或开发模式打开 http://127.0.0.1:5173'));
-await app.listen({host:'127.0.0.1',port});
-console.log(`FIVE 本机助手 http://127.0.0.1:${port} | ${demo?'离线演示，无上游请求':'真实日志适配待验证；查询默认关闭'}\n仅监听 localhost；不读取会话、不注入游戏。`);
+await app.listen({host:listenHost,port});
+const publicMode=Boolean(process.env.SCOUT_ALLOWED_HOSTS||process.env.SCOUT_PUBLIC_ORIGIN||listenHost!=='127.0.0.1');
+console.log(`FIVE ${publicMode?'助手服务':'本机助手'} http://${listenHost}:${port} | ${demo?'离线演示，无上游请求':'真实日志适配待验证；查询默认关闭'}\n${publicMode?'已启用自定义域名/监听白名单':'仅监听 localhost'}；不读取会话、不注入游戏。`);
 async function close(){watcher.stop();for(const p of peers)p.end();await app.close();process.exit(0);}
 process.on('SIGINT',close);process.on('SIGTERM',close);
