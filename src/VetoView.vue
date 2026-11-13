@@ -65,9 +65,10 @@ async function recognize(blob){
   if(blob.size>8*1024*1024){shot.error='图片超过 8MB';return;}
   const gen=++shotGen;
   shotAbort?.abort();shotAbort=typeof AbortController==='function'?new AbortController():null;
-  if(shot.preview)URL.revokeObjectURL(shot.preview);
-  shot.preview=await makePreview(blob);
-  if(gen!==shotGen)return;
+  if(shot.preview){URL.revokeObjectURL(shot.preview);shot.preview=null;}
+  const prev=await makePreview(blob);
+  if(gen!==shotGen){URL.revokeObjectURL(prev);return;}
+  shot.preview=prev;
   shot.busy=true;shot.cached=false;
   try{
     const type=/^image\//.test(blob.type)?blob.type:'image/png';
@@ -139,7 +140,9 @@ function swapTeams(){
   if(oppCount.value)runNames();
 }
 function clearAll(){
-  shot.opp=[];shot.error='';shot.warning='';
+  clearInterval(cooldownTimer);cooldownTimer=null;shot.cooldown=0;
+  if(shot.preview){URL.revokeObjectURL(shot.preview);shot.preview=null;}
+  shot.opp=[];shot.error='';shot.warning='';shot.ms=null;shot.cached=false;
   props.action(()=>props.request('/api/veto',{clear:true}));
 }
 const RES_TEXT={confirmed:'已确认',auto:'待确认',excluded:'未查到'};
@@ -260,7 +263,7 @@ onUnmounted(()=>{
       <p v-if="shot.error" class="wb-msg error" role="alert">{{shot.error}}</p>
 
       <div class="wb-actions">
-        <button type="button" class="primary-button cta" :disabled="busy||shot.busy||shot.sending||!oppCount" @click="runNames">{{ctaLabel}} <span aria-hidden="true">↗</span></button>
+        <button type="button" class="primary-button cta" :disabled="busy||shot.busy||shot.sending||shot.cooldown>0||!oppCount" @click="runNames">{{ctaLabel}} <span aria-hidden="true">↗</span></button>
         <small class="muted">单并发 · 请求间隔 ≥1 秒 · 结果缓存 10 分钟</small>
       </div>
 

@@ -47,15 +47,21 @@ test('offline fixture watcher drives five cards through stable halftime roster',
  s=await until(s=>s.log.lines>=2);assert.deepEqual(s.cards.map(c=>c.steamId),before);assert.equal(s.demo,true);
 });
 
-test('custom domain allowlist accepts configured Host and Origin while blocking others',async t=>{
+test('custom domain allowlist accepts configured Host and Origin while blocking others and local-only endpoints',async t=>{
  const port=33213;
- await runServer(t,port,true,{SCOUT_ALLOWED_HOSTS:'scout.example.com',SCOUT_PUBLIC_ORIGIN:'https://portal.example.com:8443'});
- const req=(method,reqHeaders,body)=>new Promise((resolve,reject)=>{
-  const r=http.request({host:'127.0.0.1',port,path:'/api/reset',method,headers:reqHeaders},res=>{res.resume();res.on('end',()=>resolve(res.statusCode));});
+ await runServer(t,port,true,{SCOUT_ALLOWED_HOSTS:'Scout.Example.com',SCOUT_PUBLIC_ORIGIN:'https://portal.example.com:8443'});
+ const req=(method,reqPath,reqHeaders,body)=>new Promise((resolve,reject)=>{
+  const r=http.request({host:'127.0.0.1',port,path:reqPath,method,headers:reqHeaders},res=>{const chunks=[];res.on('data',c=>chunks.push(c));res.on('end',()=>resolve({status:res.statusCode,body:Buffer.concat(chunks).toString()}));});
   r.on('error',reject);if(body)r.write(body);r.end();
  });
- assert.equal(await req('POST',{...headers,Host:'scout.example.com',Origin:'https://scout.example.com',...(body=>{return{'Content-Length':Buffer.byteLength(body)}})('{}')},'{}'),200);
- assert.equal(await req('POST',{...headers,Host:'portal.example.com:8443',Origin:'https://portal.example.com:8443','Content-Length':2},'{}'),200);
- assert.equal(await req('POST',{...headers,Host:'evil.example',Origin:'https://evil.example','Content-Length':2},'{}'),403);
- assert.equal(await req('POST',{...headers,Host:'scout.example.com',Origin:'https://evil.example','Content-Length':2},'{}'),403);
+ assert.equal((await req('POST','/api/reset',{...headers,Host:'scout.example.com',Origin:'https://scout.example.com','Content-Length':2},'{}')).status,200);
+ assert.equal((await req('POST','/api/reset',{...headers,Host:'portal.example.com:8443',Origin:'https://portal.example.com:8443','Content-Length':2},'{}')).status,200);
+ assert.equal((await req('POST','/api/reset',{...headers,Host:'evil.example',Origin:'https://evil.example','Content-Length':2},'{}')).status,403);
+ assert.equal((await req('POST','/api/reset',{...headers,Host:'scout.example.com',Origin:'https://evil.example','Content-Length':2},'{}')).status,403);
+ // Local-only server endpoints are blocked or sanitized when accessed via external domain
+ assert.equal((await req('POST','/api/watch',{...headers,Host:'scout.example.com','Content-Length':2},'{}')).status,403);
+ assert.equal((await req('POST','/api/ocr/run',{...headers,Host:'scout.example.com','Content-Length':2},'{}')).status,403);
+ assert.equal((await req('POST','/gsi',{'Content-Type':'application/json',Host:'scout.example.com','Content-Length':2},'{}')).status,403);
+ const setupRes=await req('GET','/api/setup',{Host:'scout.example.com'});
+ assert.equal(setupRes.status,200);assert.deepEqual(JSON.parse(setupRes.body).paths,[]);
 });

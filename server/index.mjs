@@ -24,10 +24,12 @@ const port=Number(process.env.SCOUT_PORT||3210);
 if(!Number.isInteger(port)||port<1024||port>65535)throw Error('SCOUT_PORT 必须在1024–65535');
 const listenHost=process.env.SCOUT_HOST||'127.0.0.1';
 const parseList=v=>String(v||'').split(',').map(s=>s.trim()).filter(Boolean);
-const validHosts=new Set([`127.0.0.1:${port}`,`localhost:${port}`,'127.0.0.1:5173','localhost:5173']);
+const localHosts=new Set([`127.0.0.1:${port}`,`localhost:${port}`,'127.0.0.1:5173','localhost:5173']);
+const validHosts=new Set(localHosts);
 const validOrigins=new Set([`http://127.0.0.1:${port}`,`http://localhost:${port}`,'http://127.0.0.1:5173','http://localhost:5173']);
-for(const h of parseList(process.env.SCOUT_ALLOWED_HOSTS)){validHosts.add(h);validOrigins.add(`https://${h}`);validOrigins.add(`http://${h}`);}
-for(const o of parseList(process.env.SCOUT_PUBLIC_ORIGIN)){try{const u=new URL(o);validOrigins.add(u.origin);validHosts.add(u.host);}catch{}}
+for(const h of parseList(process.env.SCOUT_ALLOWED_HOSTS)){const lh=h.toLowerCase();validHosts.add(lh);validOrigins.add(`https://${lh}`);validOrigins.add(`http://${lh}`);}
+for(const o of parseList(process.env.SCOUT_PUBLIC_ORIGIN)){try{const u=new URL(o);validOrigins.add(u.origin.toLowerCase());validHosts.add(u.host.toLowerCase());}catch{}}
+const isLocalReq=req=>localHosts.has(String(req.headers.host||'').toLowerCase());
 const app=Fastify({logger:false,bodyLimit:65536});
 const secret=randomBytes(24).toString('hex');
 const peers=new Set();
@@ -48,9 +50,10 @@ const watcher=new LogTail(line=>{
  state.emit();
 },(status,message)=>{state.log={...state.log,status,message};if(status==='rotated'&&state.mode==='auto')state.clear('日志已轮转；等待新的完整分队名单。');state.emit();});
 app.addHook('onRequest',async(req,reply)=>{
- if(!validHosts.has(req.headers.host))return reply.code(403).send({error:'仅允许本机或白名单域名访问'});
+ const host=String(req.headers.host||'').toLowerCase();
+ if(!validHosts.has(host))return reply.code(403).send({error:'仅允许本机或白名单域名访问'});
  const origin=req.headers.origin;
- if(origin&&!validOrigins.has(origin))return reply.code(403).send({error:'拒绝跨站请求'});
+ if(origin&&!validOrigins.has(String(origin).toLowerCase()))return reply.code(403).send({error:'拒绝跨站请求'});
  if(req.method==='POST'&&req.url!=='/gsi'&&req.headers['x-scout-local']!=='1')return reply.code(403).send({error:'缺少本机应用请求标识'});
 });
 app.addHook('onSend',async(req,reply,payload)=>{
@@ -66,7 +69,10 @@ app.get('/api/events',async(req,reply)=>{
  const timer=setInterval(()=>{if(!res.destroyed)res.write(': heartbeat\n\n');},15000);
  req.raw.on('close',()=>{clearInterval(timer);peers.delete(res);});
 });
-app.get('/api/setup',async()=>({port,paths:await detectPaths(),parserVerified:false,platform:process.platform,guide:'真实 Wmpvp 分队格式尚未公开验证；候选路径不等于已支持自动识别。'}));
+app.get('/api/setup',async req=>{
+ if(!isLocalReq(req))return {port,paths:[],parserVerified:false,platform:process.platform,publicAccess:true,guide:'当前通过外部域名访问：仅开放选图助手、截图识别与精确搜索；服务器本地日志监听与 GSI 仅限本机访问。'};
+ return {port,paths:await detectPaths(),parserVerified:false,platform:process.platform,guide:'真实 Wmpvp 分队格式尚未公开验证；候选路径不等于已支持自动识别。'};
+});
 app.get('/api/gsi-config',async(req,reply)=>reply.header('Content-Disposition','attachment; filename="gamestate_integration_scout.cfg"').type('text/plain').send(`"Scout Local GSI"\n{\n "uri" "http://127.0.0.1:${port}/gsi"\n "timeout" "5.0"\n "buffer" "0.2"\n "throttle" "1.0"\n "heartbeat" "15.0"\n "auth" { "token" "${secret}" }\n "data" { "provider" "1" "map" "1" "round" "1" "player_id" "1" }\n}\n`));
 let lastSettings=0;
 app.post('/api/settings',async(req,reply)=>{
@@ -76,6 +82,7 @@ app.post('/api/settings',async(req,reply)=>{
  if(b.localId){if(!isSteamId(b.localId))throw Error('本机 SteamID 格式无效');state.setLocal(b.localId);}
  state.emit();return {ok:true};
 });
+const enableOnline=()=>{if(!demo&&!state.online){state.online=true;state.client.allowed=true;searchClient.allowed=true;if(state.roster)state.resolveRoster();}};
 let lastQuery=0;
 app.post('/api/manual',async(req,reply)=>{
  if(demo)return reply.code(400).send({error:'演示模式禁止真实查询，请使用 npm start'});
@@ -84,14 +91,15 @@ app.post('/api/manual',async(req,reply)=>{
  if(Date.now()-lastQuery<15000)return retryAfter(reply,15000-(Date.now()-lastQuery),'每15秒最多提交一次名单，避免滥用上游');
  const ids=parseIds(String(req.body?.text||''));lastQuery=Date.now();state.manual(ids);return {ok:true};
 });
-app.post('/api/watch',async(req)=>{
+app.post('/api/watch',async(req,reply)=>{
+ if(!isLocalReq(req))return reply.code(403).send({error:'域名访问模式下已禁用服务器本地日志监听'});
  if(req.body?.stop){watcher.stop();state.log.status='idle';state.clear('日志监听已停止');return {ok:true};}
  await watcher.start(req.body?.path);state.mode='auto';state.activeKey=null;state.clear('监听已开启；等待已验证的分队格式。目前需要真实样本适配。');return {ok:true};
 });
 app.addContentTypeParser(/^image\/(png|jpeg|webp|bmp|gif)$/,{parseAs:'buffer',bodyLimit:MAX_BYTES},(req,body,done)=>done(null,body));
 const ocrMod=()=>import('./image-ocr.mjs');
-let _ocr=null;
-const getOcr=async()=>_ocr||(_ocr=await ocrMod());
+let _ocr=null,_ocrPromise=null;
+const getOcr=async()=>_ocr||(_ocrPromise||=(ocrMod().then(m=>_ocr=m).finally(()=>{_ocrPromise=null;})));
 const imageQueue=createOcrQueue({
   fingerprint:buf=>{if(!_ocr)throw Object.assign(Error('OCR 正在启动'),{statusCode:503});return _ocr.fingerprint(buf);},
   run:buf=>_ocr.recognizeNames(buf),
@@ -112,7 +120,6 @@ app.post('/api/veto/image',{bodyLimit:MAX_BYTES},async(req,reply)=>{
   throw e;
  }
 });
-const enableOnline=()=>{if(!demo&&!state.online){state.online=true;state.client.allowed=true;searchClient.allowed=true;if(state.roster)state.resolveRoster();}};
 let lastNames=0;
 app.post('/api/veto/names',async(req,reply)=>{
  if(req.body?.allow===true)enableOnline();
@@ -140,6 +147,7 @@ app.post('/api/search',async(req,reply)=>{
 });
 let lastOcr=0;
 app.post('/api/ocr/run',async(req,reply)=>{
+ if(!isLocalReq(req))return reply.code(403).send({error:'域名访问模式下已禁用服务器窗口截取'});
  if(Date.now()-lastOcr<3000)return retryAfter(reply,3000-(Date.now()-lastOcr),'OCR 每3秒最多一次');lastOcr=Date.now();
  const r=await runWindowsOcr({titlePattern:typeof req.body?.titlePattern==='string'&&req.body.titlePattern?req.body.titlePattern:'完美'});
  ocrResult={at:new Date().toISOString(),candidates:r.candidates,lineCount:r.lines?.length||0};send();return ocrResult;
@@ -153,6 +161,7 @@ app.post('/api/ocr/result',async(req)=>{
 app.post('/api/reset',async()=>{state.activeKey=null;state.clear();return {ok:true};});
 let lastGsi=0;
 app.post('/gsi',async(req,reply)=>{
+ if(!isLocalReq(req))return reply.code(403).send({error:'GSI 仅允许本机回环地址推送'});
  const p=req.body;const supplied=p?.auth?.token;
  if(typeof supplied!=='string'||!(/^[a-f0-9]{48}$/).test(supplied)||!timingSafeEqual(Buffer.from(supplied),Buffer.from(secret)))return reply.code(403).send({error:'GSI 本机配对码不匹配；重启助手后需重新下载配置'});
  if(demo)return {ok:true};
