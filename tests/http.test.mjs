@@ -55,13 +55,27 @@ test('custom domain allowlist accepts configured Host and Origin while blocking 
   r.on('error',reject);if(body)r.write(body);r.end();
  });
  assert.equal((await req('POST','/api/reset',{...headers,Host:'scout.example.com',Origin:'https://scout.example.com','Content-Length':2},'{}')).status,200);
- assert.equal((await req('POST','/api/reset',{...headers,Host:'portal.example.com:8443',Origin:'https://portal.example.com:8443','Content-Length':2},'{}')).status,200);
+ assert.equal((await req('GET','/api/state',{Host:'portal.example.com:8443',Origin:'https://portal.example.com:8443'})).status,200);
  assert.equal((await req('POST','/api/reset',{...headers,Host:'evil.example',Origin:'https://evil.example','Content-Length':2},'{}')).status,403);
  assert.equal((await req('POST','/api/reset',{...headers,Host:'scout.example.com',Origin:'https://evil.example','Content-Length':2},'{}')).status,403);
  // Local-only server endpoints are blocked or sanitized when accessed via external domain
  assert.equal((await req('POST','/api/watch',{...headers,Host:'scout.example.com','Content-Length':2},'{}')).status,403);
  assert.equal((await req('POST','/api/ocr/run',{...headers,Host:'scout.example.com','Content-Length':2},'{}')).status,403);
+ assert.equal((await req('POST','/api/ocr/result',{...headers,Host:'scout.example.com','Content-Length':2},'{}')).status,403);
  assert.equal((await req('POST','/gsi',{'Content-Type':'application/json',Host:'scout.example.com','Content-Length':2},'{}')).status,403);
  const setupRes=await req('GET','/api/setup',{Host:'scout.example.com'});
  assert.equal(setupRes.status,200);assert.deepEqual(JSON.parse(setupRes.body).paths,[]);
+});
+
+test('SCOUT_ACCESS_TOKEN enforces auth and security headers are set',async t=>{
+ const {url}=await runServer(t,33214,true,{SCOUT_ACCESS_TOKEN:'s3cr3t-pass'});
+ const unauth=await fetch(url+'/api/state');
+ assert.equal(unauth.status,401);
+ assert.match(unauth.headers.get('www-authenticate')||'',/Basic/);
+ assert.equal((await fetch(url+'/api/state',{headers:{Authorization:'Basic '+Buffer.from('u:wrong').toString('base64')}})).status,401);
+ const ok=await fetch(url+'/api/state',{headers:{Authorization:'Basic '+Buffer.from('u:s3cr3t-pass').toString('base64')}});
+ assert.equal(ok.status,200);
+ assert.equal(ok.headers.get('x-frame-options'),'DENY');
+ assert.equal(ok.headers.get('cache-control'),'no-store');
+ assert.equal((await fetch(url+'/api/state',{headers:{Authorization:'Bearer s3cr3t-pass'}})).status,200);
 });

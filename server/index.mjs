@@ -3,7 +3,7 @@ import fastifyStatic from '@fastify/static';
 import {existsSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {StatsClient} from './stats.mjs';
 import {Gate} from './gate.mjs';
 import {SearchClient} from './search.mjs';
@@ -30,6 +30,22 @@ const validOrigins=new Set([`http://127.0.0.1:${port}`,`http://localhost:${port}
 for(const h of parseList(process.env.SCOUT_ALLOWED_HOSTS)){const lh=h.toLowerCase();validHosts.add(lh);validOrigins.add(`https://${lh}`);validOrigins.add(`http://${lh}`);}
 for(const o of parseList(process.env.SCOUT_PUBLIC_ORIGIN)){try{const u=new URL(o);validOrigins.add(u.origin.toLowerCase());validHosts.add(u.host.toLowerCase());}catch{}}
 const isLocalReq=req=>localHosts.has(String(req.headers.host||'').toLowerCase());
+const accessToken=String(process.env.SCOUT_ACCESS_TOKEN||'');
+const sha256=v=>createHash('sha256').update(String(v)).digest();
+const accessDigest=accessToken?sha256(accessToken):null;
+function hasValidAccess(req){
+ if(!accessDigest)return true;
+ const auth=String(req.headers.authorization||'');
+ let candidate='';
+ if(auth.startsWith('Basic ')){
+  const decoded=Buffer.from(auth.slice(6),'base64').toString('utf8');
+  const idx=decoded.indexOf(':');
+  candidate=idx>=0?decoded.slice(idx+1):decoded;
+ }else if(auth.startsWith('Bearer '))candidate=auth.slice(7).trim();
+ else if(typeof req.headers['x-scout-token']==='string')candidate=req.headers['x-scout-token'];
+ return Boolean(candidate)&&timingSafeEqual(sha256(candidate),accessDigest);
+}
+const MAX_SSE_PEERS=50;
 const app=Fastify({logger:false,bodyLimit:65536});
 const secret=randomBytes(24).toString('hex');
 const peers=new Set();
@@ -54,16 +70,20 @@ app.addHook('onRequest',async(req,reply)=>{
  if(!validHosts.has(host))return reply.code(403).send({error:'仅允许本机或白名单域名访问'});
  const origin=req.headers.origin;
  if(origin&&!validOrigins.has(String(origin).toLowerCase()))return reply.code(403).send({error:'拒绝跨站请求'});
+ if(req.url!=='/gsi'&&!hasValidAccess(req))return reply.code(401).header('WWW-Authenticate','Basic realm="FIVE Scout"').send({error:'需要访问口令'});
  if(req.method==='POST'&&req.url!=='/gsi'&&req.headers['x-scout-local']!=='1')return reply.code(403).send({error:'缺少本机应用请求标识'});
 });
 app.addHook('onSend',async(req,reply,payload)=>{
- reply.header('X-Content-Type-Options','nosniff');reply.header('Referrer-Policy','no-referrer');
+ reply.header('X-Content-Type-Options','nosniff');reply.header('X-Frame-Options','DENY');reply.header('Referrer-Policy','no-referrer');
+ reply.header('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+ if(req.url.startsWith('/api/')&&!reply.hasHeader('Cache-Control'))reply.header('Cache-Control','no-store');
  reply.header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.wmpvp.com https://*.steamstatic.com https://steamcdn-a.akamaihd.net; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
  return maybeGzip(req,reply,payload);
 });
 app.setErrorHandler((error,req,reply)=>{const code=Number(error.statusCode)||400;const msg=code===500?'本地处理失败':String(error.message||'请求无效').slice(0,180);return reply.code(code).send({error:msg});});
 app.get('/api/state',async()=>full());
 app.get('/api/events',async(req,reply)=>{
+ if(peers.size>=MAX_SSE_PEERS)return reply.code(503).send({error:'实时连接数已达上限，请稍后再试'});
  reply.hijack();const res=reply.raw;res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});
  peers.add(res);res.write(`data: ${JSON.stringify(full())}\n\n`);
  const timer=setInterval(()=>{if(!res.destroyed)res.write(': heartbeat\n\n');},15000);
@@ -152,13 +172,15 @@ app.post('/api/ocr/run',async(req,reply)=>{
  const r=await runWindowsOcr({titlePattern:typeof req.body?.titlePattern==='string'&&req.body.titlePattern?req.body.titlePattern:'完美'});
  ocrResult={at:new Date().toISOString(),candidates:r.candidates,lineCount:r.lines?.length||0};send();return ocrResult;
 });
-app.post('/api/ocr/result',async(req)=>{
+app.post('/api/ocr/result',async(req,reply)=>{
+ if(!isLocalReq(req))return reply.code(403).send({error:'域名访问模式下已禁用此接口'});
  const lines=Array.isArray(req.body?.lines)?req.body.lines.slice(0,200):[];
  if(req.body?.error){ocrResult={at:new Date().toISOString(),error:String(req.body.error).slice(0,200),candidates:[]};}
  else ocrResult={at:new Date().toISOString(),candidates:extractNameCandidates(lines),lineCount:lines.length};
  send();return {ok:true};
 });
-app.post('/api/reset',async()=>{state.activeKey=null;state.clear();return {ok:true};});
+let lastReset=0;
+app.post('/api/reset',async(req,reply)=>{if(Date.now()-lastReset<2000)return retryAfter(reply,2000-(Date.now()-lastReset),'操作太快');lastReset=Date.now();state.activeKey=null;state.clear();return {ok:true};});
 let lastGsi=0;
 app.post('/gsi',async(req,reply)=>{
  if(!isLocalReq(req))return reply.code(403).send({error:'GSI 仅允许本机回环地址推送'});
@@ -184,6 +206,6 @@ if(existsSync(path.join(root,'dist')))await app.register(fastifyStatic,{root:pat
 else app.get('/',async(req,reply)=>reply.type('text/plain').send('先运行 npm run build，或开发模式打开 http://127.0.0.1:5173'));
 await app.listen({host:listenHost,port});
 const publicMode=Boolean(process.env.SCOUT_ALLOWED_HOSTS||process.env.SCOUT_PUBLIC_ORIGIN||listenHost!=='127.0.0.1');
-console.log(`FIVE ${publicMode?'助手服务':'本机助手'} http://${listenHost}:${port} | ${demo?'离线演示，无上游请求':'真实日志适配待验证；查询默认关闭'}\n${publicMode?'已启用自定义域名/监听白名单':'仅监听 localhost'}；不读取会话、不注入游戏。`);
+console.log(`FIVE ${publicMode?'助手服务':'本机助手'} http://${listenHost}:${port} | ${demo?'离线演示，无上游请求':'真实日志适配待验证；查询默认关闭'}\n${publicMode?'已启用自定义域名/监听白名单':'仅监听 localhost'}${accessDigest?' · 已启用访问口令保护':publicMode?' · 警告：未设置 SCOUT_ACCESS_TOKEN，建议配合反向代理鉴权':''}；不读取会话、不注入游戏。`);
 async function close(){watcher.stop();for(const p of peers)p.end();await app.close();process.exit(0);}
 process.on('SIGINT',close);process.on('SIGTERM',close);
