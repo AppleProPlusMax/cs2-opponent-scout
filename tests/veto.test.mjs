@@ -92,6 +92,17 @@ test('search disabling does not poison cache and startFromNames streams incremen
  assert.ok(snapshots.some(s=>s.status==='resolving'&&s.done===1&&s.oppReady===1),'第1人解析完应立即产出初步矩阵');
  assert.equal(vs.players.length,2);
  assert.equal(vs.resolution[1].reason,'手动选定账号');
+
+ // 部分昵称未查到时状态必须为 partial，不能误报“全部资料已就绪”
+ await vs.startFromNames({opponents:[{name:'Aster'},{name:'不存在的玩家'}],mine:[]},async k=>k==='Aster'?se.search(k):{status:'empty',candidates:[]});
+ assert.equal(vs.status,'partial');
+ assert.match(vs.message,/1 人未查到/);
+
+ // 上游返回非 JSON（如网关 502 HTML）时返回可读中文错误
+ const badStats=new StatsClient({interval:0,fetcher:async()=>new Response('<html>bad gateway</html>',{status:200})});
+ const bs=await badStats.get(demoIds[0]);assert.equal(bs.status,'error');assert.match(bs.message,/格式异常/);
+ const badSearch=new SearchClient({gate:new Gate(0),fetcher:async()=>new Response('<html>err</html>',{status:200})});
+ const bsr=await badSearch.search('test');assert.equal(bsr.status,'error');assert.match(bsr.message,/格式异常/);
 });
 test('demo HTTP: veto view data + search + OCR 501 on Linux',async t=>{
  const child=spawn(process.execPath,['server/index.mjs','--demo'],{env:{...process.env,SCOUT_PORT:'33220'},stdio:['ignore','pipe','pipe']});t.after(()=>child.kill('SIGTERM'));

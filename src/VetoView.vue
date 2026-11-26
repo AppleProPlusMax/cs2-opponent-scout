@@ -17,7 +17,8 @@ const fetching=computed(()=>['fetching','resolving'].includes(veto.value.status)
 const hasResult=computed(()=>!!matrix.value.ban?.length);
 const online=computed(()=>!!props.state.online||!!props.state.demo);
 
-const chip=(name,extra={})=>({name,edited:name,steamId:isId(name)?name:null,confidence:null,low:false,...extra});
+let chipSeq=0;
+const chip=(name,extra={})=>({_k:++chipSeq,name,edited:name,steamId:isId(name)?name:null,confidence:null,low:false,...extra});
 const shot=reactive({busy:false,over:false,error:'',warning:'',opp:[],mine:[],team:'opp',auto:true,ms:null,preview:null,cached:false,savedMine:false,cooldown:0,sending:false});
 const showMine=ref(false);
 const filled=list=>list.filter(n=>n.edited?.trim());
@@ -70,24 +71,31 @@ async function recognize(blob){
   if(gen!==shotGen){URL.revokeObjectURL(prev);return;}
   shot.preview=prev;
   shot.busy=true;shot.cached=false;
+  let shouldRun=false;
   try{
     const type=/^image\//.test(blob.type)?blob.type:'image/png';
     const r=await props.request('/api/veto/image',null,{rawBody:blob,contentType:type,signal:shotAbort?.signal});
     if(gen!==shotGen)return;
-    const chips=(r.names||[]).map(n=>({...n,edited:n.name,steamId:isId(n.name)?n.name:null}));
+    const chips=(r.names||[]).map(n=>chip(n.name,{...n,edited:n.name,steamId:isId(n.name)?n.name:null}));
     shot.ms=r.ms;shot.cached=!!r.cached;shot.warning=r.warning||'';
     if(!chips.length){shot.error='没有识别到昵称，请直接在名单里输入。';return;}
     const {primary,secondary,split}=splitTwoTeamOcr(chips);
     if(split){
-      shot.opp=primary;shot.mine=secondary;showMine.value=true;
-      shot.warning=`识别到 ${chips.length} 人：前 ${primary.length} 人归为对手、后 ${secondary.length} 人归为我方；若相反请点“⇄ 敌我互换”。`;
+      if(shot.team==='mine'){
+        shot.mine=primary;shot.opp=secondary;showMine.value=true;
+        shot.warning=`识别到 ${chips.length} 人：前 ${primary.length} 人归为我方、后 ${secondary.length} 人归为对手；若相反请点“⇄ 敌我互换”。`;
+      }else{
+        shot.opp=primary;shot.mine=secondary;showMine.value=true;
+        shot.warning=`识别到 ${chips.length} 人：前 ${primary.length} 人归为对手、后 ${secondary.length} 人归为我方；若相反请点“⇄ 敌我互换”。`;
+      }
     }else if(shot.team==='mine'){shot.mine=primary;showMine.value=true;}
     else shot.opp=primary;
-    if(shot.auto&&oppCount.value)await runNames();
+    shouldRun=shot.auto&&oppCount.value>0;
   }catch(e){
     if(gen!==shotGen)return;
     shot.error=e.name==='AbortError'?'已取消识别':formatHttpError(e);
   }finally{if(gen===shotGen)shot.busy=false;}
+  if(shouldRun&&gen===shotGen)await runNames();
 }
 function cancelRecognize(){shotGen++;shotAbort?.abort();shot.busy=false;shot.error='已取消识别';}
 function onDrop(e){shot.over=false;const f=e.dataTransfer?.files?.[0];if(f)recognize(f);else shot.error='没有检测到文件';}
@@ -137,9 +145,10 @@ const ctaLabel=computed(()=>{
 function swapTeams(){
   [shot.opp,shot.mine]=[shot.mine,shot.opp];
   showMine.value=true;
-  if(oppCount.value)runNames();
+  if(oppCount.value&&(shot.auto||hasResult.value||fetching.value))runNames();
 }
 function clearAll(){
+  shotGen++;shotAbort?.abort();shot.busy=false;
   clearInterval(cooldownTimer);cooldownTimer=null;shot.cooldown=0;
   if(shot.preview){URL.revokeObjectURL(shot.preview);shot.preview=null;}
   shot.opp=[];shot.error='';shot.warning='';shot.ms=null;shot.cached=false;
@@ -256,7 +265,7 @@ onUnmounted(()=>{
         <label class="checkbox-row"><input type="checkbox" v-model="shot.auto">识别后自动分析</label>
         <span class="wb-spacer"></span>
         <button type="button" class="tool-btn" :disabled="!shot.opp.length&&!shot.mine.length" @click="swapTeams" title="对手与我方名单对调">⇄ 敌我互换</button>
-        <button v-if="shot.opp.length||veto.players.length" type="button" class="tool-btn" @click="clearAll">清空</button>
+        <button v-if="shot.opp.length||veto.players.length||veto.resolution?.length||shot.preview" type="button" class="tool-btn" @click="clearAll">清空</button>
       </div>
 
       <p v-if="shot.warning" class="wb-msg" role="status">{{shot.warning}}</p>

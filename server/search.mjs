@@ -57,7 +57,8 @@ export class SearchClient{
         if([401,403,429].includes(res.status)){this.gate.block();throw Error(`搜索接口 HTTP ${res.status}，暂停30分钟；不绕过。`);}
         if(!res.ok)throw Error(`搜索接口 HTTP ${res.status}`);
         const body=await res.text();if(body.length>500000)throw Error('搜索响应过大');
-        return normalizeSearch(JSON.parse(body),keyword,via);
+        let p;try{p=JSON.parse(body);}catch{throw Error('搜索接口返回格式异常');}
+        return normalizeSearch(p,keyword,via);
       });
     }catch(e){value={status:'error',message:e.name==='TimeoutError'?'搜索超时，未自动重试。':e.message,candidates:[]};}
     if(value.message!=='请先允许本次会话查询'){

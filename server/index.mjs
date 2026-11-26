@@ -52,7 +52,14 @@ const secret=randomBytes(24).toString('hex');
 const peers=new Set();
 let ocrResult=null;
 const full=()=>({...state.snapshot(),veto:veto.snapshot(),ocr:ocrResult,demo,pool:POOL_META});
-const send=()=>{const message=`data: ${JSON.stringify(full())}\n\n`;for(const res of peers)if(!res.destroyed)res.write(message);};
+const send=()=>{
+ if(!peers.size)return;
+ const message=`data: ${JSON.stringify(full())}\n\n`;
+ for(const res of [...peers]){
+  if(res.destroyed||res.writableEnded){peers.delete(res);continue;}
+  try{res.write(message);}catch{peers.delete(res);}
+ }
+};
 const gate=new Gate(1000);
 const statsClient=demo?{allowed:true,get:async id=>{await new Promise(r=>setTimeout(r,120));return fixtureStats(id);}}:new StatsClient({gate});
 const searchClient=demo?{allowed:true,search:async k=>fixtureSearch(k)}:new SearchClient({gate});
@@ -85,23 +92,35 @@ app.setErrorHandler((error,req,reply)=>{const code=Number(error.statusCode)||400
 app.get('/api/state',async()=>full());
 app.get('/api/events',async(req,reply)=>{
  if(peers.size>=MAX_SSE_PEERS)return reply.code(503).send({error:'实时连接数已达上限，请稍后再试'});
- reply.hijack();const res=reply.raw;res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});
- peers.add(res);res.write(`data: ${JSON.stringify(full())}\n\n`);
- const timer=setInterval(()=>{if(!res.destroyed)res.write(': heartbeat\n\n');},15000);
- req.raw.on('close',()=>{clearInterval(timer);peers.delete(res);});
+ reply.hijack();const res=reply.raw;
+ res.writeHead(200,{
+  'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no',
+  'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer',
+ });
+ peers.add(res);
+ const cleanup=()=>{clearInterval(timer);peers.delete(res);};
+ const timer=setInterval(()=>{if(res.destroyed||res.writableEnded){cleanup();return;}try{res.write(': heartbeat\n\n');}catch{cleanup();}},15000);
+ timer.unref();
+ req.raw.on('close',cleanup);res.on('close',cleanup);res.on('error',cleanup);
+ try{res.write(`data: ${JSON.stringify(full())}\n\n`);}catch{cleanup();}
 });
 app.get('/api/setup',async req=>{
  if(!isLocalReq(req))return {port,paths:[],parserVerified:false,platform:process.platform,publicAccess:true,guide:'当前通过外部域名访问：仅开放选图助手、截图识别与精确搜索；服务器本地日志监听与 GSI 仅限本机访问。'};
- return {port,paths:await detectPaths(),parserVerified:false,platform:process.platform,guide:'真实 Wmpvp 分队格式尚未公开验证；候选路径不等于已支持自动识别。'};
+ return {port,paths:await detectPaths(),parserVerified:false,platform:process.platform,publicAccess:false,guide:'真实 Wmpvp 分队格式尚未公开验证；候选路径不等于已支持自动识别。'};
 });
-app.get('/api/gsi-config',async(req,reply)=>reply.header('Content-Disposition','attachment; filename="gamestate_integration_scout.cfg"').type('text/plain').send(`"Scout Local GSI"\n{\n "uri" "http://127.0.0.1:${port}/gsi"\n "timeout" "5.0"\n "buffer" "0.2"\n "throttle" "1.0"\n "heartbeat" "15.0"\n "auth" { "token" "${secret}" }\n "data" { "provider" "1" "map" "1" "round" "1" "player_id" "1" }\n}\n`));
+app.get('/api/gsi-config',async(req,reply)=>{
+ if(!isLocalReq(req))return reply.code(403).send({error:'域名访问模式下已禁用 GSI 配置下载'});
+ return reply.header('Content-Disposition','attachment; filename="gamestate_integration_scout.cfg"').type('text/plain').send(`"Scout Local GSI"\n{\n "uri" "http://127.0.0.1:${port}/gsi"\n "timeout" "5.0"\n "buffer" "0.2"\n "throttle" "1.0"\n "heartbeat" "15.0"\n "auth" { "token" "${secret}" }\n "data" { "provider" "1" "map" "1" "round" "1" "player_id" "1" }\n}\n`);
+});
 let lastSettings=0;
 app.post('/api/settings',async(req,reply)=>{
  if(Date.now()-lastSettings<1000)return retryAfter(reply,1000-(Date.now()-lastSettings),'操作太快');lastSettings=Date.now();
  const b=req.body||{};
+ if(b.localId&&!isSteamId(b.localId))throw Error('本机 SteamID 格式无效');
  if(typeof b.online==='boolean'&&!demo){state.online=b.online;state.client.allowed=b.online;searchClient.allowed=b.online;if(!b.online)veto.clear(false);state.version++;state.activeKey=null;if(!b.online)state.clear('已停止新查询；正在进行的单次请求不会重试。');else if(state.roster)state.resolveRoster();}
- if(b.localId){if(!isSteamId(b.localId))throw Error('本机 SteamID 格式无效');state.setLocal(b.localId);}
- state.emit();return {ok:true};
+ if(b.localId)state.setLocal(b.localId);
+ else if(typeof b.online!=='boolean'||demo||b.online)state.emit();
+ return {ok:true};
 });
 const enableOnline=()=>{if(!demo&&!state.online){state.online=true;state.client.allowed=true;searchClient.allowed=true;if(state.roster)state.resolveRoster();}};
 let lastQuery=0;
@@ -141,23 +160,26 @@ app.post('/api/veto/image',{bodyLimit:MAX_BYTES},async(req,reply)=>{
   throw e;
  }
 });
-let lastNames=0;
+let lastAnalyze=0,lastClear=0;
 app.post('/api/veto/names',async(req,reply)=>{
  if(req.body?.allow===true)enableOnline();
  if(!demo&&!state.online)return reply.code(400).send({error:'请先勾选“允许本次会话查询”'});
- if(Date.now()-lastNames<5000)return retryAfter(reply,5000-(Date.now()-lastNames),'每5秒最多提交一次分析');
- const take=(l,label)=>{if(l==null)return [];if(!Array.isArray(l)||l.length>5)throw Error(label+'最多 5 个名字');return l.map(x=>typeof x==='string'?{name:x.slice(0,64),decorated:false}:{name:String(x?.name||x?.steamId||'').slice(0,64),decorated:!!x?.decorated,...(isSteamId(x?.steamId)?{steamId:x.steamId}:{})}).filter(x=>x.name.trim());};
+ if(Date.now()-lastAnalyze<5000)return retryAfter(reply,5000-(Date.now()-lastAnalyze),'每5秒最多提交一次分析');
+ const take=(l,label)=>{if(l==null)return [];if(!Array.isArray(l)||l.length>5)throw Error(label+'最多 5 个名字');return l.map(x=>typeof x==='string'?{name:x.slice(0,64),decorated:false}:{name:String(typeof x?.name==='string'?x.name:typeof x?.steamId==='string'?x.steamId:'').slice(0,64),decorated:!!x?.decorated,...(isSteamId(x?.steamId)?{steamId:x.steamId}:{})}).filter(x=>x.name.trim());};
  const opponents=take(req.body?.opponents,'对手'),mine=take(req.body?.mine,'我方');
  if(!opponents.length)return reply.code(400).send({error:'至少需要 1 个对手昵称'});
- lastNames=Date.now();veto.startFromNames({opponents,mine},k=>searchClient.search(k));return {ok:true};
+ lastAnalyze=Date.now();
+ veto.startFromNames({opponents,mine},k=>searchClient.search(k)).catch(err=>console.error('[veto/names]',err?.message||err));
+ return {ok:true};
 });
-let lastVeto=0;
 app.post('/api/veto',async(req,reply)=>{
- if(req.body?.clear){veto.clear();return {ok:true};}
+ if(req.body?.clear){if(Date.now()-lastClear<1000)return retryAfter(reply,1000-(Date.now()-lastClear),'操作太快');lastClear=Date.now();veto.clear();return {ok:true};}
  if(req.body?.allow===true)enableOnline();
  if(!demo&&!state.online)return reply.code(400).send({error:'请先勾选“允许本次会话查询”'});
- if(Date.now()-lastVeto<5000)return retryAfter(reply,5000-(Date.now()-lastVeto),'每5秒最多提交一次分析');
- const body=parseVetoBody(req.body);lastVeto=Date.now();veto.start(body);return {ok:true};
+ if(Date.now()-lastAnalyze<5000)return retryAfter(reply,5000-(Date.now()-lastAnalyze),'每5秒最多提交一次分析');
+ const body=parseVetoBody(req.body);lastAnalyze=Date.now();
+ veto.start(body).catch(err=>console.error('[veto]',err?.message||err));
+ return {ok:true};
 });
 let searchBusy=0;
 app.post('/api/search',async(req,reply)=>{

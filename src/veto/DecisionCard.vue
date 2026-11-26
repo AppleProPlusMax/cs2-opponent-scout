@@ -1,10 +1,12 @@
 <script setup>
 // 选图决策卡：一句话结论 + BAN / PICK 前三 + 查询进度。
-import {computed,ref} from 'vue';
+import {computed,onUnmounted,ref} from 'vue';
 import {formatVetoSummary} from '../ui-utils.mjs';
 const props=defineProps({matrix:Object,veto:Object,fetching:Boolean});
 const emit=defineEmits(['notice']);
 const copied=ref(false);
+let copyTimer=null;
+onUnmounted(()=>clearTimeout(copyTimer));
 const fmt=v=>typeof v==='number'?v.toFixed(1):'—';
 const CONF={low:'样本少',medium:'中等样本',high:'样本充足'};
 const STATUS={queued:'排队',fetching:'查询中',ready:'就绪',hidden:'未公开',missing:'无数据',error:'失败'};
@@ -22,14 +24,17 @@ const headline=computed(()=>{
 });
 const basis=computed(()=>{
   const m=props.matrix||{};
-  return `基于 ${m.oppReady||0}/${m.oppTotal||0} 名对手${m.mineTotal?`、${m.mineReady||0}/${m.mineTotal} 名队友`:''}的历史地图数据`;
+  const res=props.veto?.resolution||[];
+  const oppTotal=Math.max(m.oppTotal||0,res.filter(r=>(r.team||'opp')==='opp').length);
+  const mineTotal=Math.max(m.mineTotal||0,res.filter(r=>r.team==='mine').length);
+  return `基于 ${m.oppReady||0}/${oppTotal} 名对手${mineTotal?`、${m.mineReady||0}/${mineTotal} 名队友`:''}的历史地图数据`;
 });
 async function copy(){
   const text=formatVetoSummary(props.matrix);
   if(!text)return;
   try{
     await navigator.clipboard.writeText(text);
-    copied.value=true;setTimeout(()=>{copied.value=false;},2500);
+    copied.value=true;clearTimeout(copyTimer);copyTimer=setTimeout(()=>{copied.value=false;},2500);
     emit('notice','已复制选图建议，可在游戏内聊天框 Ctrl+V 发给队友。');
   }catch{emit('notice','浏览器不允许写剪贴板，请手动复制：'+text);}
 }

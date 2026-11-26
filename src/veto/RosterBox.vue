@@ -16,14 +16,16 @@ const isId=v=>/^\d{17}$/.test(String(v||'').trim());
 const count=computed(()=>props.list.filter(n=>n.edited?.trim()).length);
 const TEXT={confirmed:'已确认',auto:'待确认',excluded:'未查到',pending:'待分析',low:'低置信度'};
 
+let localSeq=0;
 function status(n){
   if(n.steamId&&n.statusHint==='confirmed')return 'confirmed';
-  const key=n.edited?.trim();
-  const r=props.resolution.find(x=>(x.team||'opp')===props.team&&(x.input===key||x.input===n.name||x.input===n.raw));
+  const key=(n.edited||'').trim();
+  const unchanged=key===(n.name||'').trim();
+  const r=props.resolution.find(x=>(x.team||'opp')===props.team&&(x.input===key||(unchanged&&(x.input===n.name||x.input===n.raw))));
   if(r)return r.status;
   if(n.statusHint)return n.statusHint;
   if(n.steamId)return 'confirmed';
-  if(n.low)return 'low';
+  if(unchanged&&n.low)return 'low';
   return 'pending';
 }
 function onEdit(n){
@@ -34,7 +36,8 @@ function add(){
   const items=parseQuickNames(draft.value,props.max);
   if(!items.length){emit('submit');return;}
   for(const text of items){
-    const entry={name:text,edited:text,steamId:isId(text)?text:null,confidence:null,low:false};
+    if(props.list.some(x=>x.edited?.trim()===text||(isId(text)&&x.steamId===text)))continue;
+    const entry={_k:`r${++localSeq}`,name:text,edited:text,steamId:isId(text)?text:null,confidence:null,low:false};
     const empty=props.list.find(x=>!x.edited?.trim());
     if(empty)Object.assign(empty,entry);
     else if(props.list.length<props.max)props.list.push(entry);
@@ -61,7 +64,7 @@ const tip=n=>[
       <div class="roster-tools"><slot name="tools"/></div>
     </div>
     <ul class="chip-grid" role="list">
-      <li v-for="(n,i) in list" :key="i" :class="['chip-item',status(n)]" :title="tip(n)||undefined">
+      <li v-for="(n,i) in list" :key="n._k||i" :class="['chip-item',status(n)]" :title="tip(n)||undefined">
         <span class="chip-no">{{i+1}}</span>
         <input v-model="n.edited" @input="onEdit(n)" @keydown.enter.prevent="emit('submit')"
           placeholder="昵称或 SteamID" autocomplete="off" spellcheck="false"

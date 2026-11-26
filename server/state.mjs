@@ -11,7 +11,7 @@ export class ScoutState {
   const enemies=opponents(this.roster,this.localId);
   if(!enemies){this.status='reading';this.message='发现十人稳定分队名单；等待 GSI 确认本机 SteamID。';this.emit();return;}
   if(!this.online){this.status='reading';this.message='已识别五名对手；请先允许本次会话查询非官方统计接口。';this.cards=enemies.map(p=>({...p,status:'pending'}));this.emit();return;}
-  this.load(enemies);
+  this.load(enemies).catch(err=>console.error('[state/load]',err?.message||err));
  }
  async load(players){
   const key=players.map(p=>p.steamId).join(',');if(this.activeKey===key&&this.cards.length===5)return;
@@ -19,5 +19,5 @@ export class ScoutState {
   await Promise.all(players.map(async(p,i)=>{const data=await this.client.get(p.steamId);if(this.version!==version)return;this.cards[i]={...p,...data,name:data.name||p.name};this.emit();}));
   if(this.version!==version)return;this.status=this.cards.some(c=>c.status==='error')?'error':'ready';this.message=this.status==='error'?'部分来源不可用：请查看卡片错误，不会绕过授权。':'五名对手历史资料已处理。缺失与隐藏不是零。';this.emit();
  }
- manual(ids){this.mode='manual';this.roster=null;this.activeKey=null;this.load(ids.map(steamId=>({steamId})));}
+ manual(ids){this.mode='manual';this.roster=null;this.activeKey=null;this.load(ids.map(steamId=>({steamId}))).catch(err=>console.error('[state/manual]',err?.message||err));}
 }

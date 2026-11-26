@@ -87,10 +87,22 @@ async function detect(engine,img,scale,size){
 }
 
 /** 把文字框按 x 中心聚成列；一列里有 ≥3 个框才认为是“竖排的队伍列表”。 */
-export function findColumns(boxes,width){
+export function findColumns(boxes,width,height=0){
   const tol=Math.max(24,width*0.08);const cols=[];
   for(const b of [...boxes].sort((a,b)=>a.cx-b.cx)){const c=cols.find(c=>Math.abs(c.cx-b.cx)<=tol&&b.w<width*0.6);if(c){c.items.push(b);c.cx=c.items.reduce((s,x)=>s+x.cx,0)/c.items.length;}else if(b.w<width*0.6)cols.push({cx:b.cx,items:[b]});}
-  return cols.filter(c=>c.items.length>=3).map(c=>{const x0=Math.min(...c.items.map(b=>b.x0)),x1=Math.max(...c.items.map(b=>b.x1));const pad=Math.max(12,(x1-x0)*0.25);return {cx:c.cx,x0:Math.max(0,x0-pad),x1:Math.min(width,x1+pad),count:c.items.length};});
+  return cols.filter(c=>c.items.length>=3).map(c=>{
+    const x0=Math.min(...c.items.map(b=>b.x0)),x1=Math.max(...c.items.map(b=>b.x1));
+    const pad=Math.max(12,(x1-x0)*0.25);
+    const hasY=height>0&&c.items.every(b=>Number.isFinite(b.y0)&&Number.isFinite(b.y1));
+    const rawY0=hasY?Math.min(...c.items.map(b=>b.y0)):0;
+    const rawY1=hasY?Math.max(...c.items.map(b=>b.y1)):height;
+    const yPad=hasY?Math.max(48,(rawY1-rawY0)*0.2):0;
+    return {
+      cx:c.cx,x0:Math.max(0,x0-pad),x1:Math.min(width,x1+pad),
+      y0:hasY?Math.max(0,rawY0-yPad):0,y1:hasY?Math.min(height,rawY1+yPad):height,
+      count:c.items.length,
+    };
+  });
 }
 
 export function extractNames(boxes,{width}={}){
@@ -138,15 +150,23 @@ export async function recognizeNames(buf,{cache=true}={}){
   const layoutScale=Math.min(3,Math.max(0.5,1800/Math.max(W,H)));
   const pass1=toBoxes(await detect(engine,img,layoutScale,{width:W,height:H}),layoutScale);
   await yieldLoop();
-  const columns=findColumns(pass1,W);
+  const columns=findColumns(pass1,W,H);
   let boxes=[];
   if(columns.length){
     for(const [ci,col] of columns.entries()){
       const left=Math.floor(col.x0),cw=Math.max(8,Math.ceil(col.x1-col.x0));
+      // 仅对高分辨率大图（如 2K/4K 全屏）按列纵向裁剪，避免影响小面板截图的灰度归一化基线
+      const cropVert=H>1200&&col.y1>col.y0;
+      const top=cropVert?Math.floor(col.y0):0;
+      const ch=cropVert?Math.max(8,Math.ceil(col.y1-top)):H;
       const cropW=Math.min(cw,Math.max(1,W-left));
-      const crop=img.clone().extract({left,top:0,width:cropW,height:H});
+      const cropH=Math.min(ch,Math.max(1,H-top));
+      const crop=img.clone().extract({left,top,width:cropW,height:cropH});
+      // 限制放大后最长边 ≤ 2400px，避免大图被 3x 放大到数千万像素拖垮 CPU/内存
+      const maxScale=Math.max(1,2400/Math.max(cropW,cropH));
+      const scales=[...new Set([Math.min(2,maxScale),Math.min(3,maxScale)].map(v=>Math.round(v*100)/100))];
       const variants=[];
-      for(const s of [2,3]){variants.push(toBoxes(await detect(engine,crop,s,{width:cropW,height:H}),s,left,0));await yieldLoop();}
+      for(const s of scales){variants.push(toBoxes(await detect(engine,crop,s,{width:cropW,height:cropH}),s,left,top));await yieldLoop();}
       boxes.push(...mergeRows(variants,ci));
     }
   }else boxes=pass1;

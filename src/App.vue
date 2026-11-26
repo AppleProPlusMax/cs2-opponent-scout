@@ -6,8 +6,10 @@ const DashboardView=defineAsyncComponent(()=>import('./DashboardView.vue'));
 const SetupView=defineAsyncComponent(()=>import('./SetupView.vue'));
 const props=defineProps({initialState:Object,initialTab:String});
 const state=ref(props.initialState||{cards:[],status:'waiting',log:{},game:{}}),connection=ref(false),tab=ref(props.initialTab||'veto'),error=ref(''),notice=ref('');
-const busy=ref(false);
+const busy=ref(false),isRemote=ref(false);
 let events,noticeTimer;
+const CONN_ERR='无法连接本机助手，请先运行 npm start。';
+const STATUS_MSG={401:'需要访问口令或鉴权失败，请刷新页面重新登录',403:'请求被拒绝（域名白名单或权限限制）',413:'上传的图片超过服务器大小限制（最大 8MB）',502:'服务暂时不可用或正在重启，请稍后重试',503:'服务繁忙或正在重启，请稍后重试',504:'服务响应超时，请稍后重试'};
 function showNotice(msg){
   notice.value=msg;
   clearTimeout(noticeTimer);
@@ -18,7 +20,7 @@ async function request(url,body,opts={}){
   const target=url.startsWith('/')?url.slice(1):url;
   const r=await fetch(target,{method:(body||rawBody)?'POST':'GET',headers:{'X-Scout-Local':'1',...((body||rawBody)?{'Content-Type':contentType||'application/json'}:{})},body:rawBody||(body?JSON.stringify(body):undefined),signal});
   let d={};try{d=await r.json();}catch{d={};}
-  if(!r.ok){const err=Error(d.error||'本机助手请求失败');err.status=r.status;err.retryAfter=Number(r.headers.get('Retry-After')||d.retryAfter)||0;throw err;}
+  if(!r.ok){const err=Error(d.error||STATUS_MSG[r.status]||(isRemote.value?'服务请求失败':'本机助手请求失败'));err.status=r.status;err.retryAfter=Number(r.headers.get('Retry-After')||d.retryAfter)||0;throw err;}
   return d;
 }
 async function action(task){error.value='';notice.value='';busy.value=true;try{await task();}catch(e){error.value=formatHttpError(e);}finally{busy.value=false;}}
@@ -32,8 +34,8 @@ async function toggleOnline(){
   });
 }
 function go(t){tab.value=t;}
-onMounted(async()=>{try{state.value=await request('/api/state');}catch{error.value='无法连接本机助手，请先运行 npm start。';}if(new URLSearchParams(location.search).has('snapshot')){connection.value=true;let n=0;const poll=async()=>{try{state.value=await request('/api/state');}catch{}const st=state.value.veto?.status;if(++n<60&&!(n>8&&['ready','partial'].includes(st)))setTimeout(poll,500);};setTimeout(poll,500);return;}
- events=new EventSource('api/events');events.onopen=()=>connection.value=true;events.onerror=()=>connection.value=false;events.onmessage=e=>{try{state.value=JSON.parse(e.data);}catch{}};});
+onMounted(async()=>{isRemote.value=!/^(127\.0\.0\.1|localhost)$/i.test(location.hostname);try{state.value=await request('/api/state');}catch(e){error.value=e?.status?formatHttpError(e):(isRemote.value?'无法连接服务端，请稍后刷新重试。':CONN_ERR);}if(new URLSearchParams(location.search).has('snapshot')){connection.value=true;let n=0;const poll=async()=>{try{state.value=await request('/api/state');}catch{}const st=state.value.veto?.status;if(++n<60&&!(n>8&&['ready','partial'].includes(st)))setTimeout(poll,500);};setTimeout(poll,500);return;}
+ events=new EventSource('api/events');events.onopen=()=>{connection.value=true;if(error.value===CONN_ERR||error.value==='无法连接服务端，请稍后刷新重试。')error.value='';};events.onerror=()=>connection.value=false;events.onmessage=e=>{try{state.value=JSON.parse(e.data);}catch{}};});
 onUnmounted(()=>{events?.close();clearTimeout(noticeTimer);});
 </script>
 <template>
@@ -50,7 +52,7 @@ onUnmounted(()=>{events?.close();clearTimeout(noticeTimer);});
         <button v-if="!state.demo" type="button" class="online-toggle" :class="{on:state.online}" :disabled="busy" @click="toggleOnline" :title="state.online?'点击暂停上游接口查询':'点击允许本次会话查询完美统计/搜索接口'">
           <i></i><span>{{state.online?'查询已开启':'点击开启查询'}}</span>
         </button>
-        <div class="local-pill" :aria-live="'polite'"><i :class="{connected:connection}"></i><span class="pill-text">{{connection?'本机助手已连接':'助手未连接'}}</span><span>LOCAL ONLY</span></div>
+        <div class="local-pill" :aria-live="'polite'"><i :class="{connected:connection}"></i><span class="pill-text">{{connection?(isRemote?'服务已连接':'本机助手已连接'):(isRemote?'连接断开':'助手未连接')}}</span><span>{{isRemote?'ONLINE':'LOCAL ONLY'}}</span></div>
       </div>
     </header>
     <div v-if="state.demo" class="demo-banner"><b>离线演示 / FIXTURE</b> 所有玩家与地图数据均为本地合成，非真实战绩。此模式不会调用生产 API。<span>npm start 切换真实模式</span></div>

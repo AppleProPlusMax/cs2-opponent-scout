@@ -38,7 +38,7 @@ export class StatsClient {
           if([401,403,429].includes(res.status)){this.gate.block();throw Error(`上游 HTTP ${res.status}，暂停访问30分钟；不绕过、不自动重试。`);}
           if(!res.ok)throw Error(`上游 HTTP ${res.status}`);
           const body=await res.text();if(body.length>1500000)throw Error('上游响应过大');
-          const p=JSON.parse(body);
+          let p;try{p=JSON.parse(body);}catch{throw Error('上游返回格式异常');}
           if(p.statusCode!==0){this.gate.block();throw Error('上游业务拒绝或接口变更，暂停30分钟。');}
           return normalizeStats(p,id);
         });

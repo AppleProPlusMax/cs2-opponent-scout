@@ -46,7 +46,11 @@ export class VetoSession{
     this.expectedTotal=this.players.length;
     if(!this.players.some(p=>p.team==='opp')){this.status='partial';this.message='一个对手都没查到，无法给出选图建议。请编辑昵称、点选备选或填 SteamID 后重试。';this.emit();return;}
     const bad=this.players.filter(p=>p.status!=='ready').length;
-    this.status=bad?'partial':'ready';this.message=bad?`${bad} 人资料不可用（隐藏/缺失/错误），已从加权中排除，并单独计数；不是 0。`:'全部资料已就绪。推荐仅基于历史地图数据，不代表比赛结果。';this.emit();
+    const excluded=this.resolution.filter(r=>r.status==='excluded').length;
+    const missingTotal=bad+excluded;
+    this.status=missingTotal?'partial':'ready';
+    this.message=missingTotal?`${missingTotal} 人未查到或资料不可用，已从加权中排除（不是 0）；可修改昵称或点选备选。`:'全部资料已就绪。推荐仅基于历史地图数据，不代表比赛结果。';
+    this.emit();
   }
   async start({opponents,mine,keepResolution=false}){
     const version=++this.version;if(!keepResolution)this.resolution=[];this.startedAt=new Date().toISOString();
