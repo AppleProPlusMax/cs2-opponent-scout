@@ -75,6 +75,7 @@ async function copy(){
         </div>
 
         <template v-if="p.tier!=='unknown'">
+          <div class="tier-meter" aria-hidden="true"><i :style="{width:Math.min(100,Math.max(4,p.power||0))+'%'}"></i></div>
           <div class="tier-stats">
             <div><span>Rating</span><b>{{fmt(p.rating)}}</b></div>
             <div><span>ADR</span><b>{{fmt(p.adr,1)}}</b></div>
@@ -83,7 +84,7 @@ async function copy(){
           </div>
           <div class="tier-foot">
             <span>{{p.matches}} 场</span>
-            <span v-if="p.bestMap" class="tier-map">擅长 {{p.bestMap.zh}} {{pct(p.bestMap.winRate)}}</span>
+            <span v-if="p.bestMap" class="tier-map" :title="`擅长 ${p.bestMap.zh}（${p.bestMap.matches} 场 ${pct(p.bestMap.winRate)}）`">擅长 {{p.bestMap.zh}} {{pct(p.bestMap.winRate)}}</span>
           </div>
         </template>
         <p v-else class="tier-empty">资料隐藏或无记录，不参与评级（不是下等马）。</p>
