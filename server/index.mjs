@@ -165,7 +165,8 @@ app.post('/api/veto/names',async(req,reply)=>{
  if(req.body?.allow===true)enableOnline();
  if(!demo&&!state.online)return reply.code(400).send({error:'请先勾选“允许本次会话查询”'});
  if(Date.now()-lastAnalyze<5000)return retryAfter(reply,5000-(Date.now()-lastAnalyze),'每5秒最多提交一次分析');
- const take=(l,label)=>{if(l==null)return [];if(!Array.isArray(l)||l.length>5)throw Error(label+'最多 5 个名字');return l.map(x=>typeof x==='string'?{name:x.slice(0,64),decorated:false}:{name:String(typeof x?.name==='string'?x.name:typeof x?.steamId==='string'?x.steamId:'').slice(0,64),decorated:!!x?.decorated,...(isSteamId(x?.steamId)?{steamId:x.steamId}:{})}).filter(x=>x.name.trim());};
+ const AVATAR_RE=/^https:\/\/([^/]+\.)?(wmpvp\.com|steamstatic\.com|steamcdn-a\.akamaihd\.net)\//;
+ const take=(l,label)=>{if(l==null)return [];if(!Array.isArray(l)||l.length>5)throw Error(label+'最多 5 个名字');return l.map(x=>typeof x==='string'?{name:x.slice(0,64),decorated:false}:{name:String(typeof x?.name==='string'?x.name:typeof x?.steamId==='string'?x.steamId:'').slice(0,64),decorated:!!x?.decorated,...(isSteamId(x?.steamId)?{steamId:x.steamId}:{}),...(typeof x?.avatar==='string'&&AVATAR_RE.test(x.avatar)?{avatar:x.avatar.slice(0,300)}:{})}).filter(x=>x.name.trim());};
  const opponents=take(req.body?.opponents,'对手'),mine=take(req.body?.mine,'我方');
  if(!opponents.length)return reply.code(400).send({error:'至少需要 1 个对手昵称'});
  lastAnalyze=Date.now();

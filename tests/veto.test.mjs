@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {MAP_POOL,K,playerMapScore,teamMap,buildMatrix} from '../server/maps.mjs';
+import {MAP_POOL,K,playerMapScore,teamMap,buildMatrix,scorePlayer,buildTiers} from '../server/maps.mjs';
 import {normalizeMaps,normalizeStats,StatsClient} from '../server/stats.mjs';
 import {normalizeSearch,SearchClient,cleanKeyword,rankCandidates,summarize,matchLevel,coreName,defaultNameSuffix} from '../server/search.mjs';
 import samples from '../fixtures/search-samples.json' with {type:'json'};
@@ -35,6 +35,16 @@ test('matrix: BAN = opponent strongest, PICK uses my-minus-their delta when my t
  assert.equal(m.ban[0].id,'de_mirage');assert.equal(m.pick[0].id,'de_ancient');assert.equal(m.pick[0].basis,'我方舒适度 − 对手舒适度');
  assert.ok(!m.pick.some(p=>m.ban.slice(0,2).some(b=>b.id===p.id)));assert.equal(m.oppReady,4);assert.equal(m.maps.length,7);
  const oppOnly=buildMatrix(players.filter(p=>p.team==='opp'));assert.equal(oppOnly.pick[0].basis,'50 − 对手舒适度');assert.equal(oppOnly.maps[0].mine,null);
+ // 上/中/下等马实力分层：Aster / 一杯冰美式 = 上等马，夜航 = 中等马，M1RAGE = 下等马，hidden 不评马匹
+ assert.deepEqual(m.tiers.opp.map(p=>[p.name,p.tier]),[
+  ['Aster','upper'],
+  ['一杯冰美式','upper'],
+  ['夜航 / NIGHT','middle'],
+  ['M1RAGE','lower'],
+  ['north.','unknown'],
+ ]);
+ assert.equal(scorePlayer({status:'hidden'}),null);
+ assert.equal(buildTiers([{steamId:id,team:'opp',status:'ready',name:'tiny',matches:3,rating:1.3,adr:95,kd:1.4,winRate:1,mapStats:[]}]).opp[0].lowSample,true);
 });
 test('veto body validation: string SteamID64, ≤5 each, no duplicates',()=>{
  assert.throws(()=>parseVetoBody({opponents:[]}));assert.throws(()=>parseVetoBody({opponents:[{steamId:Number(id)}]}));

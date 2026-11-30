@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {isTypingTarget,formatHttpError,isImageFile,parseQuickNames,splitTwoTeamOcr,formatVetoSummary,sortMatrixMaps} from '../src/ui-utils.mjs';
+import {isTypingTarget,formatHttpError,isImageFile,parseQuickNames,splitTwoTeamOcr,formatVetoSummary,formatTierSummary,sortMatrixMaps} from '../src/ui-utils.mjs';
 import {createOcrQueue} from '../server/ocr-queue.mjs';
 import {maybeGzip} from '../server/compress.mjs';
 import {fingerprint} from '../server/image-ocr.mjs';
@@ -110,4 +110,12 @@ test('formatVetoSummary & sortMatrixMaps: formats chat copy text and sorts matri
  assert.deepEqual(sortMatrixMaps(maps,'threat').map(m=>m.id),['b','a','c']);
  assert.deepEqual(sortMatrixMaps(maps,'advantage').map(m=>m.id),['c','a','b']);
  assert.deepEqual(sortMatrixMaps(maps,'matches').map(m=>m.id),['b','c','a']);
+ const tierText=formatTierSummary([
+  {name:'Aster',tier:'upper',rating:1.18},
+  {name:'夜航',tier:'middle',rating:1.06},
+  {name:'M1RAGE',tier:'lower',rating:0.94},
+  {name:'north.',tier:'unknown',rating:null},
+ ]);
+ assert.equal(tierText,'【对手实力分层】上等马：Aster(R1.18) ｜ 中等马：夜航(R1.06) ｜ 下等马：M1RAGE(R0.94)');
+ assert.equal(formatTierSummary([{name:'x',tier:'unknown'}]),'');
 });

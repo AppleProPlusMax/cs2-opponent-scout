@@ -41,9 +41,9 @@ onUnmounted(()=>{events?.close();clearTimeout(noticeTimer);});
 <template>
   <div class="app-shell">
     <a class="skip-link" href="#main-content">跳到主要内容</a>
-    <header class="topbar">
+    <header :class="['topbar',{solo:isRemote}]">
       <a href="#" class="brand" @click.prevent="tab='veto'"><span class="brand-mark">V<span>•</span></span><b>FIVE<span class="brand-slash">/</span></b><small>OPPONENT SCOUT</small></a>
-      <nav aria-label="主导航">
+      <nav v-if="!isRemote" aria-label="主导航">
         <button :class="{active:tab==='veto'}" :aria-current="tab==='veto'?'page':undefined" @click="tab='veto'">选图助手</button>
         <button :class="{active:tab==='dashboard'}" :aria-current="tab==='dashboard'?'page':undefined" @click="tab='dashboard'">对局内卡片</button>
         <button :class="{active:tab==='setup'}" :aria-current="tab==='setup'?'page':undefined" @click="tab='setup'">连接与设置<span v-if="!state.game?.connectedAt" class="nav-dot"></span></button>
@@ -56,14 +56,14 @@ onUnmounted(()=>{events?.close();clearTimeout(noticeTimer);});
       </div>
     </header>
     <div v-if="state.demo" class="demo-banner"><b>离线演示 / FIXTURE</b> 所有玩家与地图数据均为本地合成，非真实战绩。此模式不会调用生产 API。<span>npm start 切换真实模式</span></div>
-    <div v-else-if="tab!=='veto'" class="honesty-banner"><span class="warn-icon" aria-hidden="true">!</span><b>自动识别适配待验证</b> 已具备日志监听与 GSI 本机身份识别；尚缺真实 Wmpvp 分队日志样本，不会凭十个 ID 猜测敌我。</div>
+    <div v-else-if="!isRemote&&tab!=='veto'" class="honesty-banner"><span class="warn-icon" aria-hidden="true">!</span><b>自动识别适配待验证</b> 已具备日志监听与 GSI 本机身份识别；尚缺真实 Wmpvp 分队日志样本，不会凭十个 ID 猜测敌我。</div>
     <div v-if="error" role="alert" class="error-banner"><span>{{error}}</span><button type="button" class="banner-close" @click="error=''" aria-label="关闭错误提示">×</button></div>
     <div v-if="notice" role="status" class="notice-banner"><span>{{notice}}</span><button type="button" class="banner-close" @click="notice=''" aria-label="关闭通知">×</button></div>
     <div id="main-content">
-      <VetoView v-if="tab==='veto'" :state="state" :request="request" :action="action" :busy="busy" @notice="showNotice($event)"/>
+      <VetoView v-if="isRemote||tab==='veto'" :state="state" :request="request" :action="action" :busy="busy" :remote="isRemote" @notice="showNotice($event)"/>
       <DashboardView v-else-if="tab==='dashboard'" :state="state" :request="request" :action="action" :busy="busy" @navigate="go" @notice="showNotice($event)"/>
       <SetupView v-else :state="state" :request="request" :action="action" :busy="busy" @notice="showNotice($event)"/>
     </div>
-    <footer class="page-footer"><span>FIVE / PERSONAL MATCH COMPANION</span><span>历史数据参考 · 非完美世界 / Valve 官方产品</span><span>LOCAL FIRST <i></i> NO INJECTION</span></footer>
+    <footer class="page-footer"><span>FIVE / PERSONAL MATCH COMPANION</span><span>历史数据参考 · 非完美世界 / Valve 官方产品</span><span>{{isRemote?'IN-MEMORY OCR':'LOCAL FIRST'}} <i></i> NO INJECTION</span></footer>
   </div>
 </template>

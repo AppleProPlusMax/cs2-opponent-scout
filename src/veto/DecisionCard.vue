@@ -57,7 +57,7 @@ async function copy(){
         <ol>
           <li v-for="(m,i) in ban" :key="m.id" :class="{top:i===0}">
             <span class="rank">{{i+1}}</span>
-            <div class="map"><strong>{{m.zh}}</strong><small>{{m.en}}</small><span class="reason">{{m.reason}}</span></div>
+            <div class="map"><strong>{{m.zh}}</strong><small>{{m.en}}</small><span class="reason" :title="m.reason">{{m.reason}}</span></div>
             <div class="score"><em>{{fmt(m.score)}}</em><i :class="['conf',m.confidence]">{{CONF[m.confidence]}}</i></div>
           </li>
         </ol>
@@ -67,7 +67,7 @@ async function copy(){
         <ol>
           <li v-for="(m,i) in pick" :key="m.id" :class="{top:i===0}">
             <span class="rank">{{i+1}}</span>
-            <div class="map"><strong>{{m.zh}}</strong><small>{{m.en}}</small><span class="reason">{{m.reason}}</span></div>
+            <div class="map"><strong>{{m.zh}}</strong><small>{{m.en}}</small><span class="reason" :title="m.reason">{{m.reason}}</span></div>
             <div class="score"><em>{{m.score>0?'+':''}}{{fmt(m.score)}}</em><i :class="['conf',m.confidence]">{{CONF[m.confidence]}}</i></div>
           </li>
         </ol>

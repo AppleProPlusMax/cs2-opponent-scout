@@ -30,6 +30,11 @@ export function renderMarkdown(rep){
     }
     L.push('','**BAN**（对手最舒服）');m.ban.forEach((b,i)=>L.push(`${i+1}. ${b.zh} ${f(b.score,1)} · ${b.reason}${b.confidence==='low'?' · 样本少':''}`));
     L.push('',`**PICK / 留图**（${m.pick[0]?.basis||''}，已排除前 2 个 BAN）`);m.pick.forEach((p,i)=>L.push(`${i+1}. ${p.zh} ${p.score>0?'+':''}${f(p.score,1)} · ${p.reason}${p.confidence==='low'?' · 样本少':''}`));
+    const oppTiers=(m.tiers?.opp||[]).filter(p=>p.tier!=='unknown');
+    if(oppTiers.length){
+      L.push('','**对手实力分层**（综合 Rating / ADR / K/D / 胜率，按场次收缩）');
+      oppTiers.forEach(p=>L.push(`- [${p.label}] ${md(p.name)}（战力 ${f(p.power,1)} · R ${f(p.rating)} · ADR ${f(p.adr,1)} · ${p.matches}场${p.lowSample?' · 样本少':''}）`));
+    }
   }
   const pend=[...rep.opponents,...rep.mine].filter(r=>r.status!=='confirmed');
   if(pend.length){

@@ -9,7 +9,7 @@ export function parseArg(raw){
   const s=cleanKeyword(raw);
   return s?{kind:'name',input:s}:{kind:'invalid',input:String(raw),reason:'空昵称'};
 }
-const brief=c=>({steamId:c.steamId,name:c.name,pvpScore:c.pvpScore??null,level:c.level||null});
+const brief=c=>({steamId:c.steamId,name:c.name,avatar:c.avatar||null,pvpScore:c.pvpScore??null,level:c.level||null});
 /** 多个同名时的排序：默认昵称尾号一致 > 有天梯分（高者优先） > 原顺序。 */
 export function pickAmong(cands,keyword){
   const suffix=defaultNameSuffix(keyword);
@@ -31,7 +31,7 @@ export async function resolveOne(input,{search,getStats,maxTries=3}){
       const why={hidden:'资料未公开',missing:'无比赛数据',error:'查询失败'}[stats?.status]||'不可用';
       return {status:'excluded',input:label,reason:`${why}${stats?.message?'：'+stats.message:''}`,alternatives:[]};
     }
-    return {status:'confirmed',input:label,steamId:lockedId,name:stats.name||cleanKeyword(raw)||lockedId,stats,alternatives:[],reason:'手动选定账号'};
+    return {status:'confirmed',input:label,steamId:lockedId,name:stats.name||cleanKeyword(raw)||lockedId,avatar:stats.avatar||input?.avatar||null,stats,alternatives:[],reason:'手动选定账号'};
   }
   const a=parseArg(raw);
   if(a.kind==='invalid')return {status:'excluded',input:a.input,reason:a.reason,alternatives:[]};
@@ -42,12 +42,12 @@ export async function resolveOne(input,{search,getStats,maxTries=3}){
     if(r.status==='error')return {status:'excluded',input:a.input,reason:'搜索失败：'+(r.message||'未知错误'),alternatives:[]};
     const cands=r.candidates||[];const exact=cands.filter(c=>c.exact);const core=cands.filter(c=>c.level==='core');
     if(exact.length===1&&!decorated){pool=exact;status='confirmed';reason=exact[0].level==='exact'?'唯一完全同名':'唯一同名（忽略全角/空格/不可见字符）';}
-    else if(exact.length>1&&decorated)return {status:'excluded',input:a.input,reason:`截图中的昵称带装饰符号（OCR 无法还原），“${a.input}”有 ${exact.length} 个同名账号，无法确定（请改名或填 SteamID）`,alternatives:pickAmong(exact,a.input).slice(0,4).map(brief)};
-    else if(exact.length>MAX_AUTO_SAME_NAME&&!defaultNameSuffix(a.input))return {status:'excluded',input:a.input,reason:`同名账号过多（${exact.length} 个），无法可靠自动选择（请填 SteamID）`,alternatives:pickAmong(exact,a.input).slice(0,4).map(brief)};
+    else if(exact.length>1&&decorated)return {status:'excluded',input:a.input,reason:`截图中的昵称带装饰符号（OCR 无法还原），“${a.input}”有 ${exact.length} 个同名账号，无法确定（请改名或填 SteamID）`,alternatives:pickAmong(exact,a.input).slice(0,8).map(brief)};
+    else if(exact.length>MAX_AUTO_SAME_NAME&&!defaultNameSuffix(a.input))return {status:'excluded',input:a.input,reason:`同名账号过多（${exact.length} 个），无法可靠自动选择（请点选下方头像匹配或填 SteamID）`,alternatives:pickAmong(exact,a.input).slice(0,8).map(brief)};
     else if(exact.length>1){pool=pickAmong(exact,a.input);status='auto';reason=`${exact.length} 个同名账号，按${defaultNameSuffix(a.input)?'SteamID 尾号、':''}天梯分/场次自动选择`;}
     else if(exact.length===1&&decorated){pool=exact;status='auto';reason='OCR 去掉了装饰符号；唯一同名账号';}
     else if(core.length===1){pool=core;status='auto';reason='无完全同名；去装饰后唯一相近账号';}
-    else return {status:'excluded',input:a.input,reason:core.length?`无完全同名；去装饰后有 ${core.length} 个相近账号，无法确定（需 SteamID）`:'没有找到该昵称',alternatives:(core.length?core:cands).slice(0,4).map(brief)};
+    else return {status:'excluded',input:a.input,reason:core.length?`无完全同名；去装饰后有 ${core.length} 个相近账号，无法确定（需 SteamID）`:'没有找到该昵称',alternatives:(core.length?core:cands).slice(0,8).map(brief)};
   }
   // 依次取数据：被选中者隐藏/无数据/失败时，最多再试同名备选（不重试同一个账号）。
   const tried=[];
@@ -59,12 +59,12 @@ export async function resolveOne(input,{search,getStats,maxTries=3}){
     if(stats.status==='ready'&&!tieOnMatches){chosen=tried.at(-1);break;}
   }
   if(tieOnMatches){const ok=tried.filter(t=>t.stats.status==='ready').sort((x,y)=>(y.stats.matches||0)-(x.stats.matches||0));chosen=ok[0]||null;if(chosen)reason+='（按场次最多）';}
-  alternatives=pool.filter(c=>c.steamId!==chosen?.steamId).slice(0,4).map(brief);
+  alternatives=pool.filter(c=>c.steamId!==chosen?.steamId).slice(0,8).map(brief);
   if(!chosen){
     const last=tried.at(-1)?.stats;const why={hidden:'资料未公开',missing:'无比赛数据',error:'查询失败'}[last?.status]||'不可用';
     return {status:'excluded',input:a.input,reason:`${why}${last?.message?'：'+last.message:''}`,alternatives};
   }
   if(status==='confirmed'&&chosen!==tried[0])status='auto';
-  return {status,input:a.input,steamId:chosen.steamId,name:chosen.name||chosen.stats.name||a.input,stats:chosen.stats,alternatives,reason};
+  return {status,input:a.input,steamId:chosen.steamId,name:chosen.name||chosen.stats.name||a.input,avatar:chosen.avatar||chosen.stats.avatar||null,stats:chosen.stats,alternatives,reason};
 }
 export async function resolveAll(args,deps){const out=[];for(const a of args)out.push(await resolveOne(a,deps));return out;} // 串行

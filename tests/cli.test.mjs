@@ -21,7 +21,7 @@ test('parseArg: SteamID64, profiles link, /id/ link, names kept verbatim',()=>{
 test('five real names: 3 confirmed, default name auto-picked by suffix+score, decorated excluded',async()=>{
  const r=await resolveAll(five,{search,getStats:statsOf()});
  assert.deepEqual(r.map(x=>x.status),['auto','excluded','confirmed','confirmed','confirmed']);
- assert.equal(r[0].steamId,'76561199782764643');assert.deepEqual(r[0].alternatives.map(a=>a.steamId).slice(0,1),['76561199732764643']);
+ assert.equal(r[0].steamId,'76561199782764643');assert.match(r[0].avatar||'',/^https:\/\/img\.wmpvp\.com\//);assert.deepEqual(r[0].alternatives.map(a=>a.steamId).slice(0,1),['76561199732764643']);assert.match(r[0].alternatives[0].avatar||'',/^https:\/\/img\.wmpvp\.com\//);
  assert.match(r[1].reason,/去装饰后有 \d+ 个相近账号/);assert.ok(r[1].alternatives.length>0);
 });
 test('picked account hidden → falls back to next same-name; all hidden → excluded with reason',async()=>{

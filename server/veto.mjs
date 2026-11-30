@@ -1,7 +1,7 @@
 import {isSteamId} from './parser.mjs';
 import {buildMatrix} from './maps.mjs';
 import {resolveOne} from './resolve.mjs';
-const keep=p=>({steamId:p.steamId,team:p.team,name:p.name||null,avatar:p.avatar||null,status:p.status,message:p.message||null,matches:p.matches??null,winRate:p.winRate??null,rating:p.rating??null,adr:p.adr??null,mapStats:p.mapStats||[],cached:!!p.cached,fetchedAt:p.fetchedAt||null});
+const keep=p=>({steamId:p.steamId,team:p.team,name:p.name||null,avatar:p.avatar||null,status:p.status,message:p.message||null,matches:p.matches??null,winRate:p.winRate??null,rating:p.rating??null,pwRating:p.pwRating??null,kd:p.kd??null,adr:p.adr??null,mapStats:p.mapStats||[],cached:!!p.cached,fetchedAt:p.fetchedAt||null});
 export function parseVetoBody(body){
   const take=(list,label,min)=>{
     if(list==null)list=[];if(!Array.isArray(list)||list.length>5)throw Error(`${label}最多 5 人`);
@@ -35,11 +35,11 @@ export class VetoSession{
       const r=await resolveOne(item,deps);if(this.version!==version)return;
       const dup=r.steamId&&this.resolution.some(x=>x.steamId===r.steamId);
       const st=dup?'excluded':r.status;
-      this.resolution.push({team,input:r.input,status:st,steamId:dup?null:r.steamId||null,name:r.name||null,reason:dup?'与前面的名字解析到同一账号':r.reason,alternatives:r.alternatives||[]});
+      this.resolution.push({team,input:r.input,status:st,steamId:dup?null:r.steamId||null,name:r.name||null,avatar:dup?null:r.avatar||null,reason:dup?'与前面的名字解析到同一账号':r.reason,alternatives:r.alternatives||[]});
       if(st!=='excluded'&&r.steamId){
         const stats=r.stats||await this.client.get(r.steamId);
         if(this.version!==version)return;
-        this.players.push({...stats,steamId:r.steamId,team,name:r.name||stats.name});
+        this.players.push({...stats,steamId:r.steamId,team,name:r.name||stats.name,avatar:r.avatar||stats.avatar||null});
       }
       this.emit();
     }

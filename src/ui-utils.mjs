@@ -47,6 +47,17 @@ export function formatVetoSummary(matrix){
   const pick=(matrix.pick||[]).slice(0,3).map((m,i)=>`${i+1}.${m.zh}(${m.score>0?'+':''}${fmt(m.score)})`).join(' ');
   return `【CS2选图建议】优先BAN：${ban}${pick?` ｜ 建议PICK：${pick}`:''}`;
 }
+/** 生成可复制到队内聊天的实力分层摘要（上/中/下等马）。 */
+export function formatTierSummary(list,teamLabel='对手'){
+  const rows=(Array.isArray(list)?list:[]).filter(p=>p.tier&&p.tier!=='unknown');
+  if(!rows.length)return '';
+  const group=(t,label)=>{
+    const names=rows.filter(p=>p.tier===t).map(p=>`${p.name}(R${typeof p.rating==='number'?p.rating.toFixed(2):'—'})`);
+    return names.length?`${label}：${names.join('、')}`:'';
+  };
+  const parts=[group('upper','上等马'),group('middle','中等马'),group('lower','下等马')].filter(Boolean);
+  return parts.length?`【${teamLabel}实力分层】${parts.join(' ｜ ')}`:'';
+}
 /** 地图矩阵排序：默认图池序 / 对手威胁度降序 / 我方优势降序 / 对手场次降序。 */
 export function sortMatrixMaps(maps,mode='default'){
   const list=Array.isArray(maps)?[...maps]:[];

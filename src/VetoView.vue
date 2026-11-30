@@ -4,11 +4,13 @@ import {computed,onMounted,onUnmounted,reactive,ref,watch} from 'vue';
 import {isTypingTarget,formatHttpError,isImageFile,splitTwoTeamOcr} from './ui-utils.mjs';
 import RosterBox from './veto/RosterBox.vue';
 import DecisionCard from './veto/DecisionCard.vue';
+import TierCard from './veto/TierCard.vue';
 import MapMatrix from './veto/MapMatrix.vue';
 import AdvancedSearch from './veto/AdvancedSearch.vue';
 
-const props=defineProps({state:Object,request:Function,action:Function,busy:Boolean});
+const props=defineProps({state:Object,request:Function,action:Function,busy:Boolean,remote:Boolean});
 const emit=defineEmits(['notice']);
+const oppBox=ref(null),mineBox=ref(null),oppDraft=ref(false);
 const isId=v=>/^\d{17}$/.test(String(v||'').trim());
 const EMPTY={players:[],resolution:[],matrix:{maps:[],ban:[],pick:[]},progress:{done:0,total:0}};
 const veto=computed(()=>props.state.veto||EMPTY);
@@ -18,7 +20,7 @@ const hasResult=computed(()=>!!matrix.value.ban?.length);
 const online=computed(()=>!!props.state.online||!!props.state.demo);
 
 let chipSeq=0;
-const chip=(name,extra={})=>({_k:++chipSeq,name,edited:name,steamId:isId(name)?name:null,confidence:null,low:false,...extra});
+const chip=(name,extra={})=>({_k:++chipSeq,name,edited:name,steamId:isId(name)?name:null,avatar:null,confidence:null,low:false,...extra});
 const shot=reactive({busy:false,over:false,error:'',warning:'',opp:[],mine:[],team:'opp',auto:true,ms:null,preview:null,cached:false,savedMine:false,cooldown:0,sending:false});
 const showMine=ref(false);
 const filled=list=>list.filter(n=>n.edited?.trim());
@@ -31,14 +33,14 @@ function loadSavedMine(){
   try{
     const arr=JSON.parse(localStorage.getItem(MINE_KEY)||'null');
     if(Array.isArray(arr)&&arr.length&&!shot.mine.length){
-      shot.mine=arr.slice(0,5).map(x=>chip(x.name||'',{steamId:isId(x.steamId)?x.steamId:null}));
+      shot.mine=arr.slice(0,5).map(x=>chip(x.name||'',{steamId:isId(x.steamId)?x.steamId:null,avatar:typeof x.avatar==='string'?x.avatar:null}));
       shot.savedMine=true;showMine.value=true;
     }
   }catch{}
 }
 function saveMine(){
   try{
-    const clean=filled(shot.mine).slice(0,5).map(n=>({name:n.edited.trim(),steamId:n.steamId||null}));
+    const clean=filled(shot.mine).slice(0,5).map(n=>({name:n.edited.trim(),steamId:n.steamId||null,avatar:n.avatar||null}));
     if(!clean.length){localStorage.removeItem(MINE_KEY);shot.savedMine=false;emit('notice','已清除保存的我方阵容。');return;}
     localStorage.setItem(MINE_KEY,JSON.stringify(clean));shot.savedMine=true;
     emit('notice',`已记住我方 ${clean.length} 人，下次打开自动带入。`);
@@ -110,7 +112,8 @@ function onPaste(e){
 const serialize=list=>filled(list).slice(0,5).map(n=>{
   const text=n.edited.trim();
   const sid=isId(text)?text:(isId(n.steamId)?n.steamId:undefined);
-  return {name:text,decorated:!!n.decorated&&text===n.name,...(sid?{steamId:sid}:{})};
+  const avatar=sid&&n.avatar?n.avatar:undefined;
+  return {name:text,decorated:!!n.decorated&&text===n.name,...(sid?{steamId:sid}:{}),...(avatar?{avatar}:{})};
 });
 function scheduleRetry(sec){
   clearInterval(cooldownTimer);
@@ -118,6 +121,7 @@ function scheduleRetry(sec){
   cooldownTimer=setInterval(()=>{if(--shot.cooldown<=0){clearInterval(cooldownTimer);cooldownTimer=null;runNames();}},1000);
 }
 async function runNames(){
+  oppBox.value?.commit?.();mineBox.value?.commit?.();
   if(shot.sending)return;
   clearInterval(cooldownTimer);shot.cooldown=0;
   const opponents=serialize(shot.opp);
@@ -134,7 +138,8 @@ async function runNames(){
 const ctaLabel=computed(()=>{
   if(shot.sending)return '提交中…';
   if(shot.cooldown>0)return `${shot.cooldown} 秒后自动开始分析`;
-  if(!oppCount.value)return '先添加至少 1 名对手';
+  if(!oppCount.value&&!oppDraft.value)return '先添加至少 1 名对手';
+  if(!oppCount.value&&oppDraft.value)return `${online.value?'':'开启查询并'}开始分析`;
   const m=showMine.value?mineCount.value:0;
   const who=`${oppCount.value} 名对手${m?` + ${m} 名队友`:''}`;
   if(fetching.value)return `重新分析 ${who}`;
@@ -161,14 +166,15 @@ function chooseAlternative(r,alt){
   const list=r.team==='mine'?shot.mine:shot.opp;
   const target=list.find(n=>n.edited?.trim()===r.input||n.name===r.input||n.raw===r.input);
   const name=alt.name||r.input;
-  if(target)Object.assign(target,{name,edited:name,steamId:alt.steamId,low:false,statusHint:'confirmed'});
-  else if(list.length<5)list.push(chip(name,{steamId:alt.steamId,statusHint:'confirmed'}));
+  const avatar=alt.avatar||null;
+  if(target)Object.assign(target,{name,edited:name,steamId:alt.steamId,avatar,low:false,statusHint:'confirmed'});
+  else if(list.length<5)list.push(chip(name,{steamId:alt.steamId,avatar,statusHint:'confirmed'}));
   runNames();
 }
-function addAccount({team,steamId,name}){
+function addAccount({team,steamId,name,avatar}){
   const list=shot[team];
   if(list.some(x=>x.steamId===steamId)){emit('notice','该账号已在名单中。');return;}
-  const entry=chip(name,{steamId,statusHint:'confirmed'});
+  const entry=chip(name,{steamId,avatar:avatar||null,statusHint:'confirmed'});
   const empty=list.find(x=>!x.edited?.trim());
   if(empty)Object.assign(empty,entry);
   else if(list.length<5)list.push(entry);
@@ -190,8 +196,8 @@ function hydrate(){
     if(shot[t].length)continue;
     const res=(veto.value.resolution||[]).filter(r=>(r.team||'opp')===t);
     const ps=veto.value.players.filter(p=>p.team===t);
-    if(res.length)shot[t]=res.slice(0,5).map(r=>chip(r.input,{steamId:r.status==='confirmed'?r.steamId:null}));
-    else if(ps.length)shot[t]=ps.slice(0,5).map(p=>chip(p.name||p.steamId,{steamId:p.steamId,statusHint:p.status==='ready'?'confirmed':'pending'}));
+    if(res.length)shot[t]=res.slice(0,5).map(r=>chip(r.input,{steamId:r.status==='confirmed'?r.steamId:null,avatar:r.avatar||null}));
+    else if(ps.length)shot[t]=ps.slice(0,5).map(p=>chip(p.name||p.steamId,{steamId:p.steamId,avatar:p.avatar||null,statusHint:p.status==='ready'?'confirmed':'pending'}));
     if(t==='mine'&&shot.mine.length)showMine.value=true;
   }
 }
@@ -238,9 +244,9 @@ onUnmounted(()=>{
         <img v-if="shot.preview" :src="shot.preview" class="drop-thumb" alt="截图预览">
         <span v-else class="drop-icon" aria-hidden="true">⧉</span>
         <div class="drop-text">
-          <b>{{shot.busy?'正在本机识别昵称…':shot.preview?'Ctrl+V 粘贴新截图，或点击更换':'Ctrl+V 粘贴截图 / 拖入 / 点击选择'}}</b>
-          <span v-if="shot.ms!=null&&!shot.busy">上次识别 {{shot.cached?'（缓存）':''}}{{shot.ms}} ms · 图片只在本机内存处理，不上传</span>
-          <span v-else>完美对手面板或双队房间截图均可 · 离线识别，不上传图片</span>
+          <b>{{shot.busy?'正在识别截图昵称…':shot.preview?'Ctrl+V 粘贴新截图，或点击更换':'Ctrl+V 粘贴截图 / 拖入 / 点击选择'}}</b>
+          <span v-if="shot.ms!=null&&!shot.busy">上次识别 {{shot.cached?'（缓存）':''}}{{shot.ms}} ms · {{remote?'图片仅在服务端内存处理，不落盘':'图片只在本机内存处理，不上传'}}</span>
+          <span v-else>完美对手面板或双队房间截图均可 · {{remote?'内存识别，不保存图片':'离线识别，不上传图片'}}</span>
         </div>
         <div class="drop-side" @click.stop @keydown.stop>
           <span class="drop-label">识别结果填入</span>
@@ -253,8 +259,8 @@ onUnmounted(()=>{
         <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" hidden @change="onPick">
       </div>
 
-      <RosterBox team="opp" title="对手阵容" :list="shot.opp" :resolution="veto.resolution||[]" @submit="runNames"/>
-      <RosterBox v-if="showMine" team="mine" title="我方阵容" hint="可选 · 用于计算“我方 − 对手”净胜差" :list="shot.mine" :resolution="veto.resolution||[]" @submit="runNames">
+      <RosterBox ref="oppBox" team="opp" title="对手阵容" :list="shot.opp" :resolution="veto.resolution||[]" :players="veto.players||[]" @draft="oppDraft=$event" @submit="runNames"/>
+      <RosterBox v-if="showMine" ref="mineBox" team="mine" title="我方阵容" hint="可选 · 用于计算“我方 − 对手”净胜差" :list="shot.mine" :resolution="veto.resolution||[]" :players="veto.players||[]" @submit="runNames">
         <template #tools>
           <button type="button" class="tool-btn" @click="saveMine" title="保存在浏览器本地，下次打开自动带入">{{shot.savedMine?'更新常用阵容':'记住我方阵容'}}</button>
         </template>
@@ -272,7 +278,7 @@ onUnmounted(()=>{
       <p v-if="shot.error" class="wb-msg error" role="alert">{{shot.error}}</p>
 
       <div class="wb-actions">
-        <button type="button" class="primary-button cta" :disabled="busy||shot.busy||shot.sending||shot.cooldown>0||!oppCount" @click="runNames">{{ctaLabel}} <span aria-hidden="true">↗</span></button>
+        <button type="button" class="primary-button cta" :disabled="busy||shot.busy||shot.sending||shot.cooldown>0||(!oppCount&&!oppDraft)" @click="runNames">{{ctaLabel}} <span aria-hidden="true">↗</span></button>
         <small class="muted">单并发 · 请求间隔 ≥1 秒 · 结果缓存 10 分钟</small>
       </div>
 
@@ -288,6 +294,7 @@ onUnmounted(()=>{
             <div class="res-line">
               <span :class="['res-team',r.team||'opp']">{{r.team==='mine'?'我':'敌'}}</span>
               <span :class="['lg',r.status]">{{RES_TEXT[r.status]||r.status}}</span>
+              <img v-if="r.avatar" :src="r.avatar" class="alt-avatar" alt="" referrerpolicy="no-referrer" @error="$event.target.style.display='none'">
               <strong>{{r.input}}</strong>
               <code v-if="r.steamId">…{{r.steamId.slice(-6)}}</code>
             </div>
@@ -295,7 +302,9 @@ onUnmounted(()=>{
             <div v-if="r.alternatives?.length" class="alt-row">
               <small>换成：</small>
               <button v-for="a in r.alternatives" :key="a.steamId" type="button" class="alt-btn" :title="`${a.name||r.input} · ${a.steamId}`" @click="chooseAlternative(r,a)">
-                {{a.name||r.input}}<span v-if="a.pvpScore"> · {{a.pvpScore}}分</span> <code>…{{a.steamId.slice(-4)}}</code>
+                <img v-if="a.avatar" :src="a.avatar" class="alt-avatar" alt="" referrerpolicy="no-referrer" @error="$event.target.style.display='none'">
+                <span v-else class="alt-avatar ph" aria-hidden="true">{{(a.name||r.input||'?').slice(0,1)}}</span>
+                <span>{{a.name||r.input}}</span><span v-if="a.pvpScore" class="alt-score">· {{a.pvpScore}}分</span> <code>…{{a.steamId.slice(-4)}}</code>
               </button>
             </div>
           </li>
@@ -308,7 +317,8 @@ onUnmounted(()=>{
     </aside>
   </div>
 
+  <TierCard v-if="veto.players.length&&matrix.tiers" :tiers="matrix.tiers" @notice="emit('notice',$event)"/>
   <MapMatrix v-if="matrix.maps?.length&&veto.players.length" :matrix="matrix" :players="veto.players"/>
-  <AdvancedSearch :request="request" :action="action" :busy="busy" :state="state" @add="addAccount" @ocr="useWinOcr"/>
+  <AdvancedSearch :request="request" :action="action" :busy="busy" :state="state" :remote="remote" @add="addAccount" @ocr="useWinOcr"/>
 </main>
 </template>

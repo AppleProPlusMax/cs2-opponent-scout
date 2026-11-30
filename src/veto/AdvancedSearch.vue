@@ -2,25 +2,27 @@
 // 备用工具（默认折叠）：按昵称精确搜索候选并加入名单；Windows 窗口截取 OCR。
 import {reactive,ref} from 'vue';
 import {formatHttpError} from '../ui-utils.mjs';
-const props=defineProps({request:Function,action:Function,busy:Boolean,state:Object});
+const props=defineProps({request:Function,action:Function,busy:Boolean,state:Object,remote:Boolean});
 const emit=defineEmits(['add','ocr']);
 const open=ref(false);
-const q=reactive({keyword:'',team:'opp',loading:false,msg:'',candidates:[],page:1,searched:''});
+const q=reactive({keyword:'',team:'opp',loading:false,msg:'',candidates:[],page:1,searched:'',hasMore:false});
 const LEVEL={exact:'完全同名',normalized:'同名（忽略全角/空格）',core:'去装饰后相同'};
 
 async function search(page=1){
-  const k=q.keyword.trim();if(!k)return;
-  if(page===1)q.candidates=[];
+  const k=(page===1?q.keyword:q.searched).trim();if(!k)return;
+  if(page===1){q.candidates=[];q.hasMore=false;}
   q.loading=true;q.msg='';
   try{
     const r=await props.request('/api/search',{allow:true,keyword:k,page});
     const seen=new Set(q.candidates.map(c=>c.steamId));
-    q.candidates=[...q.candidates,...(r.candidates||[]).filter(c=>!seen.has(c.steamId))];
+    const fresh=(r.candidates||[]).filter(c=>!seen.has(c.steamId));
+    q.candidates=[...q.candidates,...fresh];
     q.page=page;q.searched=k;
+    q.hasMore=page<3&&fresh.length>=10&&r.candidates?.[0]?.via!=='id';
     q.msg=r.status==='error'?r.message:(r.hint||r.message||'')+(r.fallback?` 已用去装饰关键词“${r.fallback.keyword}”补搜一次。`:'');
   }catch(e){q.msg=formatHttpError(e);}finally{q.loading=false;}
 }
-const pick=c=>emit('add',{team:q.team,steamId:c.steamId,name:c.name||c.steamId});
+const pick=c=>emit('add',{team:q.team,steamId:c.steamId,name:c.name||c.steamId,avatar:c.avatar||null});
 
 const ocr=reactive({title:'完美',team:'opp'});
 const runOcr=()=>props.action(async()=>{
@@ -34,10 +36,10 @@ const useAll=()=>emit('ocr',{team:ocr.team,names:(props.state?.ocr?.candidates||
 <template>
   <details class="fold" :open="open" @toggle="open=$event.target.open">
     <summary class="fold-summary">
-      <span><b>备用工具</b><small>按昵称精确搜索（核对头像 / 天梯分）· Windows 窗口截取识别</small></span>
+      <span><b>备用工具</b><small>{{remote?'按昵称精确搜索（核对头像 / 天梯分，手动加入名单）':'按昵称精确搜索（核对头像 / 天梯分）· Windows 窗口截取识别'}}</small></span>
       <span class="fold-caret">{{open?'收起':'展开'}}</span>
     </summary>
-    <div class="fold-body tools-grid">
+    <div :class="['fold-body','tools-grid',{single:remote}]">
       <section class="tool-card">
         <div class="kicker">精确搜索</div>
         <form class="search-row" @submit.prevent="search(1)">
@@ -66,11 +68,11 @@ const useAll=()=>emit('ocr',{team:ocr.team,names:(props.state?.ocr?.candidates||
               <span class="cand-add">加入{{q.team==='mine'?'我方':'对手'}}</span>
             </button>
           </li>
-          <li v-if="q.page<3&&q.searched"><button type="button" class="cand more" :disabled="q.loading" @click="search(q.page+1)">更多结果（第 {{q.page+1}} 页）</button></li>
+          <li v-if="q.hasMore&&q.searched"><button type="button" class="cand more" :disabled="q.loading" @click="search(q.page+1)">更多结果（第 {{q.page+1}} 页）</button></li>
         </ul>
       </section>
 
-      <section class="tool-card">
+      <section v-if="!remote" class="tool-card">
         <div class="kicker">Windows 窗口截取（仅 Windows）</div>
         <p class="tool-msg">截取标题含关键字的窗口并用系统 OCR 识别；也可运行 <code>ocr\hotkey.ps1</code> 用 Ctrl+Shift+F9。</p>
         <div class="search-row">
